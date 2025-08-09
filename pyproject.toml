@@ -1,0 +1,25 @@
+[project]
+name = "todosta-backend"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "bcrypt==4.0.1",
+    "fastapi>=0.116.1",
+    "motor==3.7.1",
+    "passlib[bcrypt]>=1.7.4",
+    "pydantic-settings>=2.10.1",
+    "pydantic[email]>=2.11.7",
+    "pymongo==4.9.0",
+    "python-jose[cryptography]>=3.5.0",
+    "uvicorn>=0.35.0",
+    "websockets>=15.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.3",
+    "pytest-asyncio>=0.21.1",
+]
+

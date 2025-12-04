@@ -26,14 +26,24 @@ async def lifespan(app: FastAPI):
 
 
 # Create FastAPI application instance
-app = FastAPI(
-    title="Todo App API",
-    description="FastAPI backend for Todo PWA application",
-    version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
-    lifespan=lifespan
-)
+if settings.ENVIRONMENT == "production":
+    app = FastAPI(
+        title="Todo App API",
+        description="FastAPI backend for Todo PWA application",
+        version="1.0.0",
+        docs_url=None,
+        redoc_url=None,
+        lifespan=lifespan
+    )
+else:
+    app = FastAPI(
+        title="Todo App API",
+        description="FastAPI backend for Todo PWA application",
+        version="1.0.0",
+        docs_url="/docs",
+        redoc_url="/redoc",
+        lifespan=lifespan
+    )
 
 # Configure CORS
 app.add_middleware(

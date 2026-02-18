@@ -5,6 +5,7 @@ from typing import Dict
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.models.user import UserResponse, UserUpdate, UserDocument
+from app.models.common import ErrorResponse
 from app.database.repositories import UserRepository
 from app.middleware.auth import get_current_active_user
 
@@ -16,7 +17,8 @@ def get_user_repository() -> UserRepository:
     return UserRepository()
 
 
-@router.get("/profile", response_model=UserResponse)
+@router.get("/profile", response_model=UserResponse,
+            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}})
 async def get_user_profile(
     current_user: UserDocument = Depends(get_current_active_user)
 ) -> UserResponse:
@@ -32,7 +34,11 @@ async def get_user_profile(
     )
 
 
-@router.put("/profile", response_model=UserResponse)
+@router.put("/profile", response_model=UserResponse,
+            responses={
+                400: {"model": ErrorResponse, "description": "Invalid update data or email conflict"},
+                401: {"model": ErrorResponse, "description": "Not authenticated"},
+            })
 async def update_user_profile(
     user_update: UserUpdate,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -67,7 +73,11 @@ async def update_user_profile(
     )
 
 
-@router.delete("/profile", response_model=Dict[str, str])
+@router.delete("/profile", response_model=Dict[str, str],
+               responses={
+                   400: {"model": ErrorResponse, "description": "Failed to delete"},
+                   401: {"model": ErrorResponse, "description": "Not authenticated"},
+               })
 async def delete_user_profile(
     current_user: UserDocument = Depends(get_current_active_user),
     user_repo: UserRepository = Depends(get_user_repository)

@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     # Security settings
     BCRYPT_ROUNDS: int = 12
     
+    # Rate limiting
+    RATE_LIMIT_PER_MINUTE: int = 60
+    
     # CORS settings
     ALLOWED_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
     

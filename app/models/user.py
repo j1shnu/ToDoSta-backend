@@ -2,7 +2,7 @@
 User MongoDB document model
 """
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Optional, List
 from pydantic import BaseModel, Field, EmailStr, field_validator
 from bson import ObjectId
 import re
@@ -176,3 +176,79 @@ class AuthResponse(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+
+
+class APIKeyDocument(BaseModel):
+    """MongoDB API Key document model"""
+    id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
+    key_hash: str = Field(..., description="Hashed API key for secure storage")
+    user_uid: str = Field(..., description="UID of the user who owns this API key")
+    name: str = Field(..., description="User-friendly name for the API key", max_length=100)
+    prefix: str = Field(..., description="First 8 characters of the API key for identification")
+    last_used_at: Optional[datetime] = Field(default=None, description="Last time the API key was used")
+    expires_at: Optional[datetime] = Field(default=None, description="Optional expiration date for the API key")
+    is_active: bool = Field(default=True, description="Whether the API key is active")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    model_config = {
+        "populate_by_name": True,
+        "arbitrary_types_allowed": True,
+        "json_encoders": {ObjectId: str},
+        "json_schema_extra": {
+            "example": {
+                "key_hash": "$2b$12$...",
+                "user_uid": "user_123456",
+                "name": "My API Key",
+                "prefix": "tdsk_abc",
+                "is_active": True,
+                "created_at": "2024-01-01T00:00:00Z"
+            }
+        }
+    }
+
+
+class APIKeyCreate(BaseModel):
+    """API key creation model"""
+    name: str = Field(
+        ...,
+        min_length=1,
+        max_length=100,
+        description="User-friendly name for the API key",
+        json_schema_extra={"example": "My API Key"}
+    )
+    expires_in_days: Optional[int] = Field(
+        default=None,
+        ge=1,
+        le=365,
+        description="Number of days until the API key expires (optional, max 365 days)"
+    )
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "name": "My API Key",
+                "expires_in_days": 90
+            }
+        }
+    }
+
+
+class APIKeyResponse(BaseModel):
+    """API key response model (includes the raw key only on creation)"""
+    id: str
+    name: str
+    prefix: str
+    last_used_at: Optional[datetime]
+    expires_at: Optional[datetime]
+    is_active: bool
+    created_at: datetime
+    # The raw key is only included when first created
+    raw_key: Optional[str] = Field(default=None, description="The raw API key (only shown once on creation)")
+
+    model_config = {"from_attributes": True}
+
+
+class APIKeyListResponse(BaseModel):
+    """API key list response model"""
+    api_keys: List[APIKeyResponse]
+    total: int

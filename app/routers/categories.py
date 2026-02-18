@@ -11,13 +11,13 @@ from app.models import (
 )
 from app.database.repositories import CategoryRepository, DashboardRepository
 from app.database.connection import get_default_categories
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_active_user
 from app.models.user import UserDocument
 from app.services.websocket_service import websocket_service
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api", tags=["categories"])
+router = APIRouter(prefix="/categories", tags=["categories"])
 
 # Repository instances
 category_repo = CategoryRepository()
@@ -39,11 +39,15 @@ async def get_default_categories_list():
     "/dashboards/{dashboard_id}/categories",
     response_model=List[CategoryResponse],
     summary="Get custom categories for dashboard",
-    description="Retrieve all custom categories that exist in database for a specific dashboard"
+    description="Retrieve all custom categories that exist in database for a specific dashboard",
+    responses={
+        401: {"model": ErrorResponse, "description": "Not authenticated"},
+        403: {"model": ErrorResponse, "description": "No access to dashboard"},
+    }
 )
 async def get_dashboard_categories(
     dashboard_id: str,
-    current_user: UserDocument = Depends(get_current_user)
+    current_user: UserDocument = Depends(get_current_active_user)
 ):
     """Get all custom categories that exist in database for a dashboard"""
     try:
@@ -86,12 +90,17 @@ async def get_dashboard_categories(
     response_model=CategoryResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create custom category",
-    description="Create a new custom category for a dashboard"
+    description="Create a new custom category for a dashboard",
+    responses={
+        400: {"model": ErrorResponse, "description": "Name conflict or creation failed"},
+        401: {"model": ErrorResponse, "description": "Not authenticated"},
+        403: {"model": ErrorResponse, "description": "No access to dashboard"},
+    }
 )
 async def create_category(
     dashboard_id: str,
     category_data: CategoryCreate,
-    current_user: UserDocument = Depends(get_current_user)
+    current_user: UserDocument = Depends(get_current_active_user)
 ):
     """Create a new custom category"""
     try:
@@ -162,11 +171,16 @@ async def create_category(
     "/categories/{category_id}",
     response_model=CategoryResponse,
     summary="Get category by ID",
-    description="Retrieve a specific category by its ID"
+    description="Retrieve a specific category by its ID",
+    responses={
+        401: {"model": ErrorResponse, "description": "Not authenticated"},
+        403: {"model": ErrorResponse, "description": "No access to category"},
+        404: {"model": ErrorResponse, "description": "Category not found"},
+    }
 )
 async def get_category(
     category_id: str,
-    current_user: UserDocument = Depends(get_current_user)
+    current_user: UserDocument = Depends(get_current_active_user)
 ):
     """Get a specific category by ID"""
     try:
@@ -209,12 +223,18 @@ async def get_category(
     "/categories/{category_id}",
     response_model=CategoryResponse,
     summary="Update custom category",
-    description="Update a custom category (built-in categories cannot be updated)"
+    description="Update a custom category (built-in categories cannot be updated)",
+    responses={
+        400: {"model": ErrorResponse, "description": "Name conflict or update failed"},
+        401: {"model": ErrorResponse, "description": "Not authenticated"},
+        403: {"model": ErrorResponse, "description": "No access or not category owner"},
+        404: {"model": ErrorResponse, "description": "Category not found"},
+    }
 )
 async def update_category(
     category_id: str,
     category_update: CategoryUpdate,
-    current_user: UserDocument = Depends(get_current_user)
+    current_user: UserDocument = Depends(get_current_active_user)
 ):
     """Update a custom category"""
     try:
@@ -292,11 +312,17 @@ async def update_category(
     "/categories/{category_id}",
     response_model=SuccessResponse,
     summary="Delete custom category",
-    description="Delete a custom category (built-in categories cannot be deleted)"
+    description="Delete a custom category (built-in categories cannot be deleted)",
+    responses={
+        400: {"model": ErrorResponse, "description": "Deletion failed"},
+        401: {"model": ErrorResponse, "description": "Not authenticated"},
+        403: {"model": ErrorResponse, "description": "No access or not category owner"},
+        404: {"model": ErrorResponse, "description": "Category not found"},
+    }
 )
 async def delete_category(
     category_id: str,
-    current_user: UserDocument = Depends(get_current_user)
+    current_user: UserDocument = Depends(get_current_active_user)
 ):
     """Delete a custom category"""
     try:

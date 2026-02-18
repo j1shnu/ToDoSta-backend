@@ -8,6 +8,7 @@ from bson.errors import InvalidId
 
 from app.models.dashboard import DashboardResponse, DashboardCreate, DashboardUpdate, DashboardDocument, ShareDashboardRequest
 from app.models.user import UserDocument
+from app.models.common import ErrorResponse
 from app.database.repositories import DashboardRepository
 from app.middleware.auth import get_current_active_user
 from app.services.websocket_service import websocket_service
@@ -114,7 +115,8 @@ async def get_dashboard_with_modification_check(
     return dashboard
 
 
-@router.get("/", response_model=List[DashboardResponse])
+@router.get("/", response_model=List[DashboardResponse],
+            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}})
 async def get_user_dashboards(
     current_user: UserDocument = Depends(get_current_active_user),
     dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
@@ -138,7 +140,11 @@ async def get_user_dashboards(
     ]
 
 
-@router.post("/", response_model=DashboardResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=DashboardResponse, status_code=status.HTTP_201_CREATED,
+             responses={
+                 400: {"model": ErrorResponse, "description": "Failed to create dashboard"},
+                 401: {"model": ErrorResponse, "description": "Not authenticated"},
+             })
 async def create_dashboard(
     dashboard_data: DashboardCreate,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -171,7 +177,12 @@ async def create_dashboard(
     return dashboard_response
 
 
-@router.get("/{dashboard_id}", response_model=DashboardResponse)
+@router.get("/{dashboard_id}", response_model=DashboardResponse,
+            responses={
+                401: {"model": ErrorResponse, "description": "Not authenticated"},
+                403: {"model": ErrorResponse, "description": "No access to dashboard"},
+                404: {"model": ErrorResponse, "description": "Dashboard not found"},
+            })
 async def get_dashboard(
     dashboard_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -195,7 +206,13 @@ async def get_dashboard(
     )
 
 
-@router.put("/{dashboard_id}", response_model=DashboardResponse)
+@router.put("/{dashboard_id}", response_model=DashboardResponse,
+            responses={
+                400: {"model": ErrorResponse, "description": "Cannot modify default dashboard or update failed"},
+                401: {"model": ErrorResponse, "description": "Not authenticated"},
+                403: {"model": ErrorResponse, "description": "Only the creator can update"},
+                404: {"model": ErrorResponse, "description": "Dashboard not found"},
+            })
 async def update_dashboard(
     dashboard_id: str,
     dashboard_update: DashboardUpdate,
@@ -232,7 +249,13 @@ async def update_dashboard(
     return dashboard_response
 
 
-@router.delete("/{dashboard_id}", response_model=Dict[str, str])
+@router.delete("/{dashboard_id}", response_model=Dict[str, str],
+               responses={
+                   400: {"model": ErrorResponse, "description": "Cannot delete default dashboard or deletion failed"},
+                   401: {"model": ErrorResponse, "description": "Not authenticated"},
+                   403: {"model": ErrorResponse, "description": "Only the creator can delete"},
+                   404: {"model": ErrorResponse, "description": "Dashboard not found"},
+               })
 async def delete_dashboard(
     dashboard_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -259,7 +282,13 @@ async def delete_dashboard(
     return {"message": "Dashboard deleted successfully"}
 
 
-@router.post("/{dashboard_id}/share", response_model=DashboardResponse)
+@router.post("/{dashboard_id}/share", response_model=DashboardResponse,
+             responses={
+                 400: {"model": ErrorResponse, "description": "Already shared or sharing failed"},
+                 401: {"model": ErrorResponse, "description": "Not authenticated"},
+                 403: {"model": ErrorResponse, "description": "Only the creator can share"},
+                 404: {"model": ErrorResponse, "description": "Dashboard not found"},
+             })
 async def share_dashboard(
     dashboard_id: str,
     share_request: ShareDashboardRequest,
@@ -307,7 +336,13 @@ async def share_dashboard(
     return dashboard_response
 
 
-@router.delete("/{dashboard_id}/share/{email}", response_model=DashboardResponse)
+@router.delete("/{dashboard_id}/share/{email}", response_model=DashboardResponse,
+               responses={
+                   400: {"model": ErrorResponse, "description": "Email not in shared list or unshare failed"},
+                   401: {"model": ErrorResponse, "description": "Not authenticated"},
+                   403: {"model": ErrorResponse, "description": "Only the creator can unshare"},
+                   404: {"model": ErrorResponse, "description": "Dashboard not found"},
+               })
 async def unshare_dashboard(
     dashboard_id: str,
     email: str,
@@ -355,7 +390,11 @@ async def unshare_dashboard(
     return dashboard_response
 
 
-@router.post("/default", response_model=DashboardResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/default", response_model=DashboardResponse, status_code=status.HTTP_201_CREATED,
+             responses={
+                 400: {"model": ErrorResponse, "description": "User already has dashboards or creation failed"},
+                 401: {"model": ErrorResponse, "description": "Not authenticated"},
+             })
 async def create_default_dashboard(
     current_user: UserDocument = Depends(get_current_active_user),
     dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)

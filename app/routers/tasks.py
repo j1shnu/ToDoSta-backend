@@ -9,6 +9,7 @@ from bson.errors import InvalidId
 
 from app.models.task import TaskResponse, TaskCreate, TaskUpdate, TaskDocument
 from app.models.user import UserDocument
+from app.models.common import ErrorResponse
 from app.database.repositories import TaskRepository, DashboardRepository
 from app.database.connection import get_default_categories
 from app.middleware.auth import get_current_active_user
@@ -97,7 +98,13 @@ async def verify_dashboard_access(
         )
 
 
-@router.get("/dashboards/{dashboard_id}/tasks", response_model=List[TaskResponse])
+@router.get("/dashboards/{dashboard_id}/tasks", response_model=List[TaskResponse],
+            responses={
+                400: {"model": ErrorResponse, "description": "Invalid dashboard ID or priority filter"},
+                401: {"model": ErrorResponse, "description": "Not authenticated"},
+                403: {"model": ErrorResponse, "description": "No access to dashboard"},
+                404: {"model": ErrorResponse, "description": "Dashboard not found"},
+            })
 async def get_dashboard_tasks(
     dashboard_id: str,
     completed: Optional[bool] = Query(None, description="Filter by completion status"),
@@ -200,7 +207,12 @@ async def get_dashboard_tasks(
     return task_responses
 
 
-@router.post("/dashboards/{dashboard_id}/tasks", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/dashboards/{dashboard_id}/tasks", response_model=TaskResponse, status_code=status.HTTP_201_CREATED,
+             responses={
+                 400: {"model": ErrorResponse, "description": "Invalid data or creation failed"},
+                 401: {"model": ErrorResponse, "description": "Not authenticated"},
+                 403: {"model": ErrorResponse, "description": "No access to dashboard"},
+             })
 async def create_task(
     dashboard_id: str,
     task_data: TaskCreate,
@@ -247,7 +259,13 @@ async def create_task(
     return task_response
 
 
-@router.get("/{task_id}", response_model=TaskResponse)
+@router.get("/{task_id}", response_model=TaskResponse,
+            responses={
+                400: {"model": ErrorResponse, "description": "Invalid task ID format"},
+                401: {"model": ErrorResponse, "description": "Not authenticated"},
+                403: {"model": ErrorResponse, "description": "No access to task"},
+                404: {"model": ErrorResponse, "description": "Task not found"},
+            })
 async def get_task(
     task_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -276,7 +294,13 @@ async def get_task(
     )
 
 
-@router.put("/{task_id}", response_model=TaskResponse)
+@router.put("/{task_id}", response_model=TaskResponse,
+            responses={
+                400: {"model": ErrorResponse, "description": "Invalid data or update failed"},
+                401: {"model": ErrorResponse, "description": "Not authenticated"},
+                403: {"model": ErrorResponse, "description": "No access to task"},
+                404: {"model": ErrorResponse, "description": "Task not found"},
+            })
 async def update_task(
     task_id: str,
     task_update: TaskUpdate,
@@ -323,7 +347,13 @@ async def update_task(
     return task_response
 
 
-@router.delete("/{task_id}", response_model=Dict[str, str])
+@router.delete("/{task_id}", response_model=Dict[str, str],
+               responses={
+                   400: {"model": ErrorResponse, "description": "Deletion failed"},
+                   401: {"model": ErrorResponse, "description": "Not authenticated"},
+                   403: {"model": ErrorResponse, "description": "No access to task"},
+                   404: {"model": ErrorResponse, "description": "Task not found"},
+               })
 async def delete_task(
     task_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -351,7 +381,13 @@ async def delete_task(
     return {"message": "Task deleted successfully"}
 
 
-@router.patch("/{task_id}/complete", response_model=TaskResponse)
+@router.patch("/{task_id}/complete", response_model=TaskResponse,
+              responses={
+                  400: {"model": ErrorResponse, "description": "Toggle failed"},
+                  401: {"model": ErrorResponse, "description": "Not authenticated"},
+                  403: {"model": ErrorResponse, "description": "No access to task"},
+                  404: {"model": ErrorResponse, "description": "Task not found"},
+              })
 async def toggle_task_completion(
     task_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -395,7 +431,13 @@ async def toggle_task_completion(
     return task_response
 
 
-@router.patch("/{task_id}/priority", response_model=TaskResponse)
+@router.patch("/{task_id}/priority", response_model=TaskResponse,
+              responses={
+                  400: {"model": ErrorResponse, "description": "Update failed"},
+                  401: {"model": ErrorResponse, "description": "Not authenticated"},
+                  403: {"model": ErrorResponse, "description": "No access to task"},
+                  404: {"model": ErrorResponse, "description": "Task not found"},
+              })
 async def update_task_priority(
     task_id: str,
     priority: str = Query(..., pattern="^(Low|Medium|High)$", description="New priority level"),
@@ -440,7 +482,8 @@ async def update_task_priority(
     return task_response
 
 
-@router.get("/search", response_model=List[TaskResponse])
+@router.get("/search", response_model=List[TaskResponse],
+            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}})
 async def search_tasks(
     q: str = Query(..., min_length=1, description="Search query"),
     skip: int = Query(0, ge=0, description="Number of tasks to skip for pagination"),

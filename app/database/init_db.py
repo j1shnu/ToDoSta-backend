@@ -109,6 +109,9 @@ async def cleanup_user_data(user_uid: str) -> bool:
         # Delete user's custom categories
         await database.categories.delete_many({"user_id": user_uid})
         
+        # Delete user's API keys
+        await database.api_keys.delete_many({"user_uid": user_uid})
+        
         # Handle dashboards
         for dashboard in user_dashboards:
             if len(dashboard["owners"]) == 1:

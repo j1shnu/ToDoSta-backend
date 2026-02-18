@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from app.core.config import settings
 from app.core.logging import setup_logging
 from app.database.connection import connect_to_mongo, close_mongo_connection
+from app.middleware.rate_limit import RateLimitMiddleware
 
 # Setup logging
 setup_logging()
@@ -33,6 +34,7 @@ if settings.ENVIRONMENT == "production":
         version="1.0.0",
         docs_url=None,
         redoc_url=None,
+        openapi_url="/openapi.json",  # Keep OpenAPI spec available for OpenClaw/agents
         lifespan=lifespan
     )
 else:
@@ -53,6 +55,9 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+# Add rate limiting middleware
+app.add_middleware(RateLimitMiddleware)
 
 
 @app.get("/")

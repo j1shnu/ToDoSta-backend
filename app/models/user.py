@@ -117,7 +117,18 @@ class UserResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    model_config = {"from_attributes": True}
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "example": {
+                "uid": "user_abc123",
+                "email": "john@example.com",
+                "name": "John Doe",
+                "created_at": "2024-01-01T00:00:00Z",
+                "updated_at": "2024-01-01T00:00:00Z"
+            }
+        }
+    }
 
 
 class UserUpdate(BaseModel):
@@ -164,10 +175,28 @@ class TokenResponse(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                "token_type": "bearer"
+            }
+        }
+    }
+
 
 class RefreshTokenRequest(BaseModel):
     """Refresh token request model"""
     refresh_token: str
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            }
+        }
+    }
 
 
 class AuthResponse(BaseModel):
@@ -176,6 +205,23 @@ class AuthResponse(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "user": {
+                    "uid": "user_abc123",
+                    "email": "john@example.com",
+                    "name": "John Doe",
+                    "created_at": "2024-01-01T00:00:00Z",
+                    "updated_at": "2024-01-01T00:00:00Z"
+                },
+                "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                "token_type": "bearer"
+            }
+        }
+    }
 
 
 class APIKeyDocument(BaseModel):
@@ -245,10 +291,44 @@ class APIKeyResponse(BaseModel):
     # The raw key is only included when first created
     raw_key: Optional[str] = Field(default=None, description="The raw API key (only shown once on creation)")
 
-    model_config = {"from_attributes": True}
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "example": {
+                "id": "507f1f77bcf86cd799439011",
+                "name": "My API Key",
+                "prefix": "tdsk_abc",
+                "last_used_at": None,
+                "expires_at": "2024-04-01T00:00:00Z",
+                "is_active": True,
+                "created_at": "2024-01-01T00:00:00Z",
+                "raw_key": "tdsk_abc123xyz..."
+            }
+        }
+    }
 
 
 class APIKeyListResponse(BaseModel):
     """API key list response model"""
     api_keys: List[APIKeyResponse]
     total: int
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "api_keys": [
+                    {
+                        "id": "507f1f77bcf86cd799439011",
+                        "name": "My API Key",
+                        "prefix": "tdsk_abc",
+                        "last_used_at": None,
+                        "expires_at": "2024-04-01T00:00:00Z",
+                        "is_active": True,
+                        "created_at": "2024-01-01T00:00:00Z",
+                        "raw_key": None
+                    }
+                ],
+                "total": 1
+            }
+        }
+    }

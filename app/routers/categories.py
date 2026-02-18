@@ -28,7 +28,8 @@ dashboard_repo = DashboardRepository()
     "/categories/defaults",
     response_model=List[dict],
     summary="Get default categories",
-    description="Get the list of default categories available for selection (not necessarily in database)"
+    description="Get the list of default categories available for selection (not necessarily in database)",
+    operation_id="getDefaultCategories"
 )
 async def get_default_categories_list():
     """Get default categories for frontend display"""
@@ -43,7 +44,8 @@ async def get_default_categories_list():
     responses={
         401: {"model": ErrorResponse, "description": "Not authenticated"},
         403: {"model": ErrorResponse, "description": "No access to dashboard"},
-    }
+    },
+    operation_id="getDashboardCategories"
 )
 async def get_dashboard_categories(
     dashboard_id: str,
@@ -95,7 +97,8 @@ async def get_dashboard_categories(
         400: {"model": ErrorResponse, "description": "Name conflict or creation failed"},
         401: {"model": ErrorResponse, "description": "Not authenticated"},
         403: {"model": ErrorResponse, "description": "No access to dashboard"},
-    }
+    },
+    operation_id="createCategory"
 )
 async def create_category(
     dashboard_id: str,
@@ -176,7 +179,8 @@ async def create_category(
         401: {"model": ErrorResponse, "description": "Not authenticated"},
         403: {"model": ErrorResponse, "description": "No access to category"},
         404: {"model": ErrorResponse, "description": "Category not found"},
-    }
+    },
+    operation_id="getCategory"
 )
 async def get_category(
     category_id: str,
@@ -229,7 +233,8 @@ async def get_category(
         401: {"model": ErrorResponse, "description": "Not authenticated"},
         403: {"model": ErrorResponse, "description": "No access or not category owner"},
         404: {"model": ErrorResponse, "description": "Category not found"},
-    }
+    },
+    operation_id="updateCategory"
 )
 async def update_category(
     category_id: str,
@@ -318,7 +323,8 @@ async def update_category(
         401: {"model": ErrorResponse, "description": "Not authenticated"},
         403: {"model": ErrorResponse, "description": "No access or not category owner"},
         404: {"model": ErrorResponse, "description": "Category not found"},
-    }
+    },
+    operation_id="deleteCategory"
 )
 async def delete_category(
     category_id: str,

@@ -116,7 +116,9 @@ async def get_dashboard_with_modification_check(
 
 
 @router.get("/", response_model=List[DashboardResponse],
-            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}})
+            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}},
+            summary="List user dashboards",
+            operation_id="listDashboards")
 async def get_user_dashboards(
     current_user: UserDocument = Depends(get_current_active_user),
     dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
@@ -144,7 +146,9 @@ async def get_user_dashboards(
              responses={
                  400: {"model": ErrorResponse, "description": "Failed to create dashboard"},
                  401: {"model": ErrorResponse, "description": "Not authenticated"},
-             })
+             },
+             summary="Create dashboard",
+             operation_id="createDashboard")
 async def create_dashboard(
     dashboard_data: DashboardCreate,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -182,7 +186,9 @@ async def create_dashboard(
                 401: {"model": ErrorResponse, "description": "Not authenticated"},
                 403: {"model": ErrorResponse, "description": "No access to dashboard"},
                 404: {"model": ErrorResponse, "description": "Dashboard not found"},
-            })
+            },
+            summary="Get dashboard",
+            operation_id="getDashboard")
 async def get_dashboard(
     dashboard_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -212,7 +218,9 @@ async def get_dashboard(
                 401: {"model": ErrorResponse, "description": "Not authenticated"},
                 403: {"model": ErrorResponse, "description": "Only the creator can update"},
                 404: {"model": ErrorResponse, "description": "Dashboard not found"},
-            })
+            },
+            summary="Update dashboard",
+            operation_id="updateDashboard")
 async def update_dashboard(
     dashboard_id: str,
     dashboard_update: DashboardUpdate,
@@ -255,7 +263,9 @@ async def update_dashboard(
                    401: {"model": ErrorResponse, "description": "Not authenticated"},
                    403: {"model": ErrorResponse, "description": "Only the creator can delete"},
                    404: {"model": ErrorResponse, "description": "Dashboard not found"},
-               })
+               },
+               summary="Delete dashboard",
+               operation_id="deleteDashboard")
 async def delete_dashboard(
     dashboard_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -288,7 +298,9 @@ async def delete_dashboard(
                  401: {"model": ErrorResponse, "description": "Not authenticated"},
                  403: {"model": ErrorResponse, "description": "Only the creator can share"},
                  404: {"model": ErrorResponse, "description": "Dashboard not found"},
-             })
+             },
+             summary="Share dashboard",
+             operation_id="shareDashboard")
 async def share_dashboard(
     dashboard_id: str,
     share_request: ShareDashboardRequest,
@@ -342,7 +354,9 @@ async def share_dashboard(
                    401: {"model": ErrorResponse, "description": "Not authenticated"},
                    403: {"model": ErrorResponse, "description": "Only the creator can unshare"},
                    404: {"model": ErrorResponse, "description": "Dashboard not found"},
-               })
+               },
+               summary="Unshare dashboard",
+               operation_id="unshareDashboard")
 async def unshare_dashboard(
     dashboard_id: str,
     email: str,

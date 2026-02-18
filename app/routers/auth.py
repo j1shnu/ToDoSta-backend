@@ -46,7 +46,9 @@ def get_auth_service(
 
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED,
-             responses={400: {"model": ErrorResponse, "description": "User already exists or invalid data"}})
+             responses={400: {"model": ErrorResponse, "description": "User already exists or invalid data"}},
+             summary="Register new user",
+             operation_id="registerUser")
 async def register_user(
     user_data: UserCreate,
     auth_service: AuthService = Depends(get_auth_service)
@@ -81,7 +83,9 @@ async def register_user(
 
 
 @router.post("/login", response_model=AuthResponse,
-             responses={401: {"model": ErrorResponse, "description": "Invalid credentials"}})
+             responses={401: {"model": ErrorResponse, "description": "Invalid credentials"}},
+             summary="Login user",
+             operation_id="loginUser")
 async def login_user(
     login_data: UserLogin,
     auth_service: AuthService = Depends(get_auth_service)
@@ -117,7 +121,9 @@ async def login_user(
 
 
 @router.post("/refresh", response_model=TokenResponse,
-             responses={401: {"model": ErrorResponse, "description": "Invalid or expired refresh token"}})
+             responses={401: {"model": ErrorResponse, "description": "Invalid or expired refresh token"}},
+             summary="Refresh access token",
+             operation_id="refreshToken")
 async def refresh_token(
     refresh_token_data: RefreshTokenRequest,
     auth_service: AuthService = Depends(get_auth_service)
@@ -144,7 +150,9 @@ async def refresh_token(
 
 
 @router.post("/logout", response_model=Dict[str, str],
-             responses={401: {"model": ErrorResponse, "description": "Not authenticated"}})
+             responses={401: {"model": ErrorResponse, "description": "Not authenticated"}},
+             summary="Logout user",
+             operation_id="logoutUser")
 async def logout_user(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(security),
@@ -161,7 +169,9 @@ async def logout_user(
 
 
 @router.get("/me", response_model=UserResponse,
-            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}})
+            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}},
+            summary="Get current user",
+            operation_id="getCurrentUser")
 async def get_current_user_info(
     current_user: UserDocument = Depends(get_current_active_user)
 ) -> UserResponse:
@@ -181,7 +191,9 @@ async def get_current_user_info(
 
 
 @router.post("/api-keys", response_model=APIKeyResponse, status_code=status.HTTP_201_CREATED,
-             responses={401: {"model": ErrorResponse, "description": "Not authenticated"}})
+             responses={401: {"model": ErrorResponse, "description": "Not authenticated"}},
+             summary="Create API key",
+             operation_id="createApiKey")
 async def create_api_key(
     api_key_data: APIKeyCreate,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -236,7 +248,9 @@ async def create_api_key(
 
 
 @router.get("/api-keys", response_model=APIKeyListResponse,
-            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}})
+            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}},
+            summary="List API keys",
+            operation_id="listApiKeys")
 async def list_api_keys(
     current_user: UserDocument = Depends(get_current_active_user),
     api_key_repo: ApiKeyRepository = Depends(get_api_key_repository)
@@ -274,7 +288,9 @@ async def list_api_keys(
               responses={
                   401: {"model": ErrorResponse, "description": "Not authenticated"},
                   404: {"model": ErrorResponse, "description": "API key not found"}
-              })
+              },
+              summary="Revoke API key",
+              operation_id="revokeApiKey")
 async def revoke_api_key(
     api_key_id: str,
     current_user: UserDocument = Depends(get_current_active_user),

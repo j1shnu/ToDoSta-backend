@@ -104,7 +104,9 @@ async def verify_dashboard_access(
                 401: {"model": ErrorResponse, "description": "Not authenticated"},
                 403: {"model": ErrorResponse, "description": "No access to dashboard"},
                 404: {"model": ErrorResponse, "description": "Dashboard not found"},
-            })
+            },
+            summary="List dashboard tasks",
+            operation_id="listDashboardTasks")
 async def get_dashboard_tasks(
     dashboard_id: str,
     completed: Optional[bool] = Query(None, description="Filter by completion status"),
@@ -212,7 +214,9 @@ async def get_dashboard_tasks(
                  400: {"model": ErrorResponse, "description": "Invalid data or creation failed"},
                  401: {"model": ErrorResponse, "description": "Not authenticated"},
                  403: {"model": ErrorResponse, "description": "No access to dashboard"},
-             })
+             },
+             summary="Create task",
+             operation_id="createTask")
 async def create_task(
     dashboard_id: str,
     task_data: TaskCreate,
@@ -265,7 +269,9 @@ async def create_task(
                 401: {"model": ErrorResponse, "description": "Not authenticated"},
                 403: {"model": ErrorResponse, "description": "No access to task"},
                 404: {"model": ErrorResponse, "description": "Task not found"},
-            })
+            },
+            summary="Get task",
+            operation_id="getTask")
 async def get_task(
     task_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -300,7 +306,9 @@ async def get_task(
                 401: {"model": ErrorResponse, "description": "Not authenticated"},
                 403: {"model": ErrorResponse, "description": "No access to task"},
                 404: {"model": ErrorResponse, "description": "Task not found"},
-            })
+            },
+            summary="Update task",
+            operation_id="updateTask")
 async def update_task(
     task_id: str,
     task_update: TaskUpdate,
@@ -353,7 +361,9 @@ async def update_task(
                    401: {"model": ErrorResponse, "description": "Not authenticated"},
                    403: {"model": ErrorResponse, "description": "No access to task"},
                    404: {"model": ErrorResponse, "description": "Task not found"},
-               })
+               },
+               summary="Delete task",
+               operation_id="deleteTask")
 async def delete_task(
     task_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -387,7 +397,9 @@ async def delete_task(
                   401: {"model": ErrorResponse, "description": "Not authenticated"},
                   403: {"model": ErrorResponse, "description": "No access to task"},
                   404: {"model": ErrorResponse, "description": "Task not found"},
-              })
+              },
+              summary="Toggle task completion",
+              operation_id="toggleTaskCompletion")
 async def toggle_task_completion(
     task_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -437,7 +449,9 @@ async def toggle_task_completion(
                   401: {"model": ErrorResponse, "description": "Not authenticated"},
                   403: {"model": ErrorResponse, "description": "No access to task"},
                   404: {"model": ErrorResponse, "description": "Task not found"},
-              })
+              },
+              summary="Update task priority",
+              operation_id="updateTaskPriority")
 async def update_task_priority(
     task_id: str,
     priority: str = Query(..., pattern="^(Low|Medium|High)$", description="New priority level"),
@@ -483,7 +497,9 @@ async def update_task_priority(
 
 
 @router.get("/search", response_model=List[TaskResponse],
-            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}})
+            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}},
+            summary="Search tasks",
+            operation_id="searchTasks")
 async def search_tasks(
     q: str = Query(..., min_length=1, description="Search query"),
     skip: int = Query(0, ge=0, description="Number of tasks to skip for pagination"),

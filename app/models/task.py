@@ -195,7 +195,33 @@ class TaskResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    model_config = {"from_attributes": True}
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "example": {
+                "id": "507f1f77bcf86cd799439011",
+                "title": "Buy groceries",
+                "description": "Get milk, bread, eggs from supermarket",
+                "priority": "High",
+                "category": "Shopping",
+                "due_date": "2024-01-15T14:00:00Z",
+                "has_checklist": True,
+                "checklist_items": [
+                    {
+                        "id": "item_123456",
+                        "text": "Milk",
+                        "completed": False,
+                        "created_at": "2024-01-01T00:00:00Z"
+                    }
+                ],
+                "user_id": "user_abc123",
+                "dashboard_id": "dash_xyz789",
+                "completed": False,
+                "created_at": "2024-01-01T00:00:00Z",
+                "updated_at": "2024-01-01T00:00:00Z"
+            }
+        }
+    }
 
 
 class TaskUpdate(BaseModel):

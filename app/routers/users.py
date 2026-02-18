@@ -18,7 +18,9 @@ def get_user_repository() -> UserRepository:
 
 
 @router.get("/profile", response_model=UserResponse,
-            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}})
+            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}},
+            summary="Get user profile",
+            operation_id="getUserProfile")
 async def get_user_profile(
     current_user: UserDocument = Depends(get_current_active_user)
 ) -> UserResponse:
@@ -38,7 +40,9 @@ async def get_user_profile(
             responses={
                 400: {"model": ErrorResponse, "description": "Invalid update data or email conflict"},
                 401: {"model": ErrorResponse, "description": "Not authenticated"},
-            })
+            },
+            summary="Update user profile",
+            operation_id="updateUserProfile")
 async def update_user_profile(
     user_update: UserUpdate,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -77,7 +81,9 @@ async def update_user_profile(
                responses={
                    400: {"model": ErrorResponse, "description": "Failed to delete"},
                    401: {"model": ErrorResponse, "description": "Not authenticated"},
-               })
+               },
+               summary="Delete user profile",
+               operation_id="deleteUserProfile")
 async def delete_user_profile(
     current_user: UserDocument = Depends(get_current_active_user),
     user_repo: UserRepository = Depends(get_user_repository)

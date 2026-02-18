@@ -71,7 +71,20 @@ class DashboardResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    model_config = {"from_attributes": True}
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "example": {
+                "id": "507f1f77bcf86cd799439011",
+                "name": "My Work Dashboard",
+                "shared_users": ["colleague@example.com"],
+                "created_by": "user_abc123",
+                "is_default": False,
+                "created_at": "2024-01-01T00:00:00Z",
+                "updated_at": "2024-01-01T00:00:00Z"
+            }
+        }
+    }
 
 
 class DashboardUpdate(BaseModel):

@@ -7,11 +7,12 @@ from bson import ObjectId
 from bson.errors import InvalidId
 
 from app.models.dashboard import DashboardResponse, DashboardCreate, DashboardUpdate, DashboardDocument, ShareDashboardRequest
-from app.models.user import UserDocument
+from app.models.user import UserDocument, APIScope
 from app.models.common import ErrorResponse
 from app.database.repositories import DashboardRepository
 from app.middleware.auth import get_current_active_user
 from app.services.websocket_service import websocket_service
+from app.utils.scope import require_dashboards_scope
 
 router = APIRouter(prefix="/dashboards", tags=["dashboards"])
 
@@ -152,7 +153,8 @@ async def get_user_dashboards(
 async def create_dashboard(
     dashboard_data: DashboardCreate,
     current_user: UserDocument = Depends(get_current_active_user),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_dashboards_scope(APIScope.WRITE))
 ) -> DashboardResponse:
     """
     Create a new dashboard for the current user
@@ -225,7 +227,8 @@ async def update_dashboard(
     dashboard_id: str,
     dashboard_update: DashboardUpdate,
     current_user: UserDocument = Depends(get_current_active_user),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_dashboards_scope(APIScope.WRITE))
 ) -> DashboardResponse:
     """
     Update a dashboard (only if user is the creator and not a default dashboard)
@@ -269,7 +272,8 @@ async def update_dashboard(
 async def delete_dashboard(
     dashboard_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_dashboards_scope(APIScope.DELETE))
 ) -> Dict[str, str]:
     """
     Delete a dashboard (only if user is the creator and not a default dashboard)
@@ -305,7 +309,8 @@ async def share_dashboard(
     dashboard_id: str,
     share_request: ShareDashboardRequest,
     current_user: UserDocument = Depends(get_current_active_user),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_dashboards_scope(APIScope.WRITE))
 ) -> DashboardResponse:
     """
     Share dashboard with another user by email (only creator can share, not default dashboards)
@@ -361,7 +366,8 @@ async def unshare_dashboard(
     dashboard_id: str,
     email: str,
     current_user: UserDocument = Depends(get_current_active_user),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_dashboards_scope(APIScope.WRITE))
 ) -> DashboardResponse:
     """
     Remove an email from dashboard shared users (only creator can unshare, not default dashboards)

@@ -9,7 +9,7 @@ from app.models.user import (
     UserCreate, UserLogin, UserResponse, UserDocument,
     AuthResponse, TokenResponse, RefreshTokenRequest,
     APIKeyCreate, APIKeyResponse, APIKeyListResponse,
-    APIKeyDocument
+    APIKeyDocument, APIScope
 )
 from app.models.common import ErrorResponse
 from app.services.auth_service import AuthService
@@ -222,6 +222,7 @@ async def create_api_key(
         user_uid=current_user.uid,
         name=api_key_data.name,
         prefix=prefix,
+        scope=api_key_data.scope,
         expires_at=expires_at,
         is_active=True,
         created_at=datetime.now(timezone.utc)
@@ -239,6 +240,7 @@ async def create_api_key(
         id=str(created_key.id),
         name=created_key.name,
         prefix=created_key.prefix,
+        scope=created_key.scope,
         last_used_at=created_key.last_used_at,
         expires_at=created_key.expires_at,
         is_active=created_key.is_active,
@@ -269,6 +271,7 @@ async def list_api_keys(
             id=str(key.id),
             name=key.name,
             prefix=key.prefix,
+            scope=key.scope,
             last_used_at=key.last_used_at,
             expires_at=key.expires_at,
             is_active=key.is_active,

@@ -9,7 +9,7 @@ from fastapi import HTTPException, status, Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.core.security import verify_token, verify_api_key
 from app.database.repositories import UserRepository, ApiKeyRepository
-from app.models.user import UserDocument
+from app.models.user import UserDocument, APIScope
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,10 @@ async def get_current_user(
                     await api_key_repo.update_api_key_last_used(str(api_key_doc.id))
                     user = await user_repo.get_user_by_uid(api_key_doc.user_uid)
                     if user:
-                        logger.info(f"User API key auth: authenticated as {user.email}")
+                        # Store API key scope and auth method in request state
+                        request.state.api_scope = api_key_doc.scope
+                        request.state.auth_method = "api_key"
+                        logger.info(f"User API key auth: authenticated as {user.email} with scope {api_key_doc.scope}")
                         return user
             
             # If we get here, the API key is invalid
@@ -140,6 +143,10 @@ async def get_current_user(
     user = await user_repo.get_user_by_uid(user_uid)
     if user is None:
         raise credentials_exception
+    
+    # Store auth method in request state (JWT tokens have full access)
+    request.state.api_scope = [APIScope.DELETE]  # JWT tokens have full access
+    request.state.auth_method = "jwt"
     
     return user
 

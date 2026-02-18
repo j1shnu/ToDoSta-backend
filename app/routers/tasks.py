@@ -3,17 +3,18 @@ Task management router for CRUD operations
 """
 from typing import List, Dict, Optional
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from bson import ObjectId
 from bson.errors import InvalidId
 
 from app.models.task import TaskResponse, TaskCreate, TaskUpdate, TaskDocument
-from app.models.user import UserDocument
+from app.models.user import UserDocument, APIScope
 from app.models.common import ErrorResponse
 from app.database.repositories import TaskRepository, DashboardRepository
 from app.database.connection import get_default_categories
 from app.middleware.auth import get_current_active_user
 from app.services.websocket_service import websocket_service
+from app.utils.scope import require_tasks_scope
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
@@ -222,7 +223,8 @@ async def create_task(
     task_data: TaskCreate,
     current_user: UserDocument = Depends(get_current_active_user),
     task_repo: TaskRepository = Depends(get_task_repository),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_tasks_scope(APIScope.WRITE))
 ) -> TaskResponse:
     """
     Create a new task in the specified dashboard
@@ -314,7 +316,8 @@ async def update_task(
     task_update: TaskUpdate,
     current_user: UserDocument = Depends(get_current_active_user),
     task_repo: TaskRepository = Depends(get_task_repository),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_tasks_scope(APIScope.WRITE))
 ) -> TaskResponse:
     """
     Update a task (if user owns the task or has access to the dashboard)
@@ -368,7 +371,8 @@ async def delete_task(
     task_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
     task_repo: TaskRepository = Depends(get_task_repository),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_tasks_scope(APIScope.DELETE))
 ) -> Dict[str, str]:
     """
     Delete a task (if user owns the task or has access to the dashboard)
@@ -404,7 +408,8 @@ async def toggle_task_completion(
     task_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
     task_repo: TaskRepository = Depends(get_task_repository),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_tasks_scope(APIScope.WRITE))
 ) -> TaskResponse:
     """
     Toggle task completion status (if user owns the task or has access to the dashboard)
@@ -457,7 +462,8 @@ async def update_task_priority(
     priority: str = Query(..., pattern="^(Low|Medium|High)$", description="New priority level"),
     current_user: UserDocument = Depends(get_current_active_user),
     task_repo: TaskRepository = Depends(get_task_repository),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_tasks_scope(APIScope.WRITE))
 ) -> TaskResponse:
     """
     Update task priority (if user owns the task or has access to the dashboard)

@@ -6,6 +6,28 @@ from typing import Optional, List
 from pydantic import BaseModel, Field, EmailStr, field_validator
 from bson import ObjectId
 import re
+from enum import Enum
+
+
+class APIScope(str, Enum):
+    """API key scope enumeration"""
+    READ = "read"
+    WRITE = "write"
+    DELETE = "delete"
+    TASKS_ONLY = "tasks_only"
+    DASHBOARDS_ONLY = "dashboards_only"
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "read": "Read-only access (GET requests)",
+                "write": "Read + Create + Update access",
+                "delete": "Full access including delete",
+                "tasks_only": "Only task-related operations",
+                "dashboards_only": "Only dashboard-related operations"
+            }
+        }
+    }
 
 
 class PyObjectId(ObjectId):
@@ -231,6 +253,7 @@ class APIKeyDocument(BaseModel):
     user_uid: str = Field(..., description="UID of the user who owns this API key")
     name: str = Field(..., description="User-friendly name for the API key", max_length=100)
     prefix: str = Field(..., description="First 8 characters of the API key for identification")
+    scope: List[APIScope] = Field(default=[APIScope.READ], description="API key scopes/permission levels")
     last_used_at: Optional[datetime] = Field(default=None, description="Last time the API key was used")
     expires_at: Optional[datetime] = Field(default=None, description="Optional expiration date for the API key")
     is_active: bool = Field(default=True, description="Whether the API key is active")
@@ -246,6 +269,7 @@ class APIKeyDocument(BaseModel):
                 "user_uid": "user_123456",
                 "name": "My API Key",
                 "prefix": "tdsk_abc",
+                "scope": ["read", "write"],
                 "is_active": True,
                 "created_at": "2024-01-01T00:00:00Z"
             }
@@ -262,6 +286,10 @@ class APIKeyCreate(BaseModel):
         description="User-friendly name for the API key",
         json_schema_extra={"example": "My API Key"}
     )
+    scope: List[APIScope] = Field(
+        default=[APIScope.READ],
+        description="API key scopes/permission levels"
+    )
     expires_in_days: Optional[int] = Field(
         default=None,
         ge=1,
@@ -273,6 +301,7 @@ class APIKeyCreate(BaseModel):
         "json_schema_extra": {
             "example": {
                 "name": "My API Key",
+                "scope": ["read", "write"],
                 "expires_in_days": 90
             }
         }
@@ -284,6 +313,7 @@ class APIKeyResponse(BaseModel):
     id: str
     name: str
     prefix: str
+    scope: List[APIScope]
     last_used_at: Optional[datetime]
     expires_at: Optional[datetime]
     is_active: bool
@@ -298,6 +328,7 @@ class APIKeyResponse(BaseModel):
                 "id": "507f1f77bcf86cd799439011",
                 "name": "My API Key",
                 "prefix": "tdsk_abc",
+                "scope": ["read", "write"],
                 "last_used_at": None,
                 "expires_at": "2024-04-01T00:00:00Z",
                 "is_active": True,
@@ -321,6 +352,7 @@ class APIKeyListResponse(BaseModel):
                         "id": "507f1f77bcf86cd799439011",
                         "name": "My API Key",
                         "prefix": "tdsk_abc",
+                        "scope": ["read", "write"],
                         "last_used_at": None,
                         "expires_at": "2024-04-01T00:00:00Z",
                         "is_active": True,

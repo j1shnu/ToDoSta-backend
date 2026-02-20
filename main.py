@@ -3,6 +3,7 @@ FastAPI Backend Application Entry Point
 """
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.utils import get_openapi
 from contextlib import asynccontextmanager
 
 from app.core.config import settings
@@ -85,4 +86,68 @@ app.include_router(tasks.router)
 app.include_router(categories.router)
 app.include_router(websocket.router)
 
+
+def custom_openapi():
+    """
+    Custom OpenAPI schema generator that adds API Key security scheme
+    and marks all secured endpoints as accepting both Bearer and API Key auth.
+    """
+    if app.openapi_schema:
+        return app.openapi_schema
+    
+    # Generate base OpenAPI schema
+    openapi_schema = get_openapi(
+        title=app.title,
+        version=app.version,
+        description=app.description,
+        routes=app.routes,
+    )
+    
+    # Ensure components.securitySchemes exists
+    if "components" not in openapi_schema:
+        openapi_schema["components"] = {}
+    if "securitySchemes" not in openapi_schema["components"]:
+        openapi_schema["components"]["securitySchemes"] = {}
+    
+    # Add API Key security scheme
+    openapi_schema["components"]["securitySchemes"]["APIKey"] = {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "API key authentication via X-API-Key header"
+    }
+    
+    # For every operation that has HTTPBearer security, add APIKey as alternative
+    paths = openapi_schema.get("paths", {})
+    for path, path_item in paths.items():
+        for method, operation in path_item.items():
+            if not isinstance(operation, dict):
+                continue
+            
+            # Check if operation has security requirements
+            if "security" in operation:
+                security_list = operation["security"]
+                
+                # Check if HTTPBearer is already in the security list
+                has_http_bearer = any(
+                    "HTTPBearer" in sec_req for sec_req in security_list
+                )
+                
+                # If HTTPBearer is present, add APIKey as an alternative
+                if has_http_bearer:
+                    # Check if APIKey is already present
+                    has_api_key = any(
+                        "APIKey" in sec_req for sec_req in security_list
+                    )
+                    
+                    if not has_api_key:
+                        # Add APIKey as a new security requirement (OR semantics)
+                        security_list.append({"APIKey": []})
+    
+    app.openapi_schema = openapi_schema
+    return app.openapi_schema
+
+
+# Override OpenAPI schema generation
+app.openapi = custom_openapi
 

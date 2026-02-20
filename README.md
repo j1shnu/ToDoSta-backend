@@ -265,6 +265,60 @@ In production mode:
 - Only `/openapi.json` available
 - Enhanced security headers
 
+## OpenClaw Integration
+
+This API is designed to work with [OpenClaw](https://github.com/openclaw-ai/openclaw) and other AI agents that consume OpenAPI specifications.
+
+### OpenClaw Skill
+
+An OpenClaw skill document is available at [`skills/todosta-api/SKILL.md`](skills/todosta-api/SKILL.md). This document provides:
+- API discovery instructions
+- Authentication guidance (API keys vs Bearer tokens)
+- Scope-based access control details
+- Common workflow examples
+- Best practices for automation
+
+### Setting Up for OpenClaw
+
+1. **Set the base URL environment variable**:
+   ```bash
+   export TODOSTA_API_BASE_URL=http://localhost:8000  # or your production URL
+   ```
+
+2. **Create an API key** (recommended for automation):
+   ```bash
+   # First, authenticate with Bearer token
+   curl -X POST $TODOSTA_API_BASE_URL/auth/login \
+     -H "Content-Type: application/json" \
+     -d '{"email": "your@email.com", "password": "yourpassword"}'
+   
+   # Then create an API key with appropriate scopes
+   curl -X POST $TODOSTA_API_BASE_URL/auth/api-keys \
+     -H "Authorization: Bearer <access_token>" \
+     -H "Content-Type: application/json" \
+     -d '{"name": "OpenClaw Key", "scope": ["read", "write"]}'
+   ```
+
+3. **Use the API key**:
+   ```bash
+   export TODOSTA_API_KEY=<tdsk_...>  # From the API key creation response
+   ```
+
+4. **OpenClaw will automatically discover**:
+   - OpenAPI spec at `${TODOSTA_API_BASE_URL}/openapi.json`
+   - Skill documentation at `skills/todosta-api/SKILL.md`
+   - Both authentication methods (Bearer and API Key)
+
+### API Key Scopes for Automation
+
+When creating API keys for OpenClaw or other automation tools, use the least-privilege principle:
+- **Read-only operations**: `["read"]`
+- **Task management**: `["tasks_only"]` or `["read", "write"]`
+- **Dashboard management**: `["dashboards_only"]` or `["read", "write"]`
+- **Full access**: `["delete"]` (use sparingly)
+
+See [`skills/todosta-api/SKILL.md`](skills/todosta-api/SKILL.md) for detailed scope explanations and workflow examples.
+
 ## License
 
 MIT License

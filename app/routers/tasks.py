@@ -262,8 +262,45 @@ async def create_task(
     # Broadcast task created event
     await websocket_service.broadcast_task_created(task_response, current_user.uid)
     
+
     return task_response
 
+
+
+@router.get("/search", response_model=List[TaskResponse],
+            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}},
+            summary="Search tasks",
+            operation_id="searchTasks")
+async def search_tasks(
+    q: str = Query(..., min_length=1, description="Search query"),
+    skip: int = Query(0, ge=0, description="Number of tasks to skip for pagination"),
+    limit: int = Query(50, ge=1, le=100, description="Maximum number of tasks to return"),
+    current_user: UserDocument = Depends(get_current_active_user),
+    task_repo: TaskRepository = Depends(get_task_repository)
+) -> List[TaskResponse]:
+    """
+    Search tasks by title and description
+    """
+    tasks = await task_repo.search_tasks(current_user.uid, q, skip, limit)
+    
+    return [
+        TaskResponse(
+            id=str(task.id),
+            title=task.title,
+            description=task.description,
+            priority=task.priority,
+            category=task.category,
+            due_date=task.due_date,
+            has_checklist=task.has_checklist,
+            checklist_items=task.checklist_items,
+            user_id=task.user_id,
+            dashboard_id=task.dashboard_id,
+            completed=task.completed,
+            created_at=task.created_at,
+            updated_at=task.updated_at
+        )
+        for task in tasks
+    ]
 
 @router.get("/{task_id}", response_model=TaskResponse,
             responses={
@@ -499,40 +536,7 @@ async def update_task_priority(
     # Broadcast task updated event
     await websocket_service.broadcast_task_updated(task_response, current_user.uid)
     
+
+
     return task_response
 
-
-@router.get("/search", response_model=List[TaskResponse],
-            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}},
-            summary="Search tasks",
-            operation_id="searchTasks")
-async def search_tasks(
-    q: str = Query(..., min_length=1, description="Search query"),
-    skip: int = Query(0, ge=0, description="Number of tasks to skip for pagination"),
-    limit: int = Query(50, ge=1, le=100, description="Maximum number of tasks to return"),
-    current_user: UserDocument = Depends(get_current_active_user),
-    task_repo: TaskRepository = Depends(get_task_repository)
-) -> List[TaskResponse]:
-    """
-    Search tasks by title and description
-    """
-    tasks = await task_repo.search_tasks(current_user.uid, q, skip, limit)
-    
-    return [
-        TaskResponse(
-            id=str(task.id),
-            title=task.title,
-            description=task.description,
-            priority=task.priority,
-            category=task.category,
-            due_date=task.due_date,
-            has_checklist=task.has_checklist,
-            checklist_items=task.checklist_items,
-            user_id=task.user_id,
-            dashboard_id=task.dashboard_id,
-            completed=task.completed,
-            created_at=task.created_at,
-            updated_at=task.updated_at
-        )
-        for task in tasks
-    ]

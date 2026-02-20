@@ -133,6 +133,7 @@ async def get_user_dashboards(
         DashboardResponse(
             id=str(dashboard.id),
             name=dashboard.name,
+            owners=dashboard.owners,
             shared_users=dashboard.shared_users,
             created_by=dashboard.created_by,
             is_default=dashboard.is_default,
@@ -170,6 +171,7 @@ async def create_dashboard(
     dashboard_response = DashboardResponse(
         id=str(dashboard.id),
         name=dashboard.name,
+        owners=dashboard.owners,
         shared_users=dashboard.shared_users,
         created_by=dashboard.created_by,
         is_default=dashboard.is_default,
@@ -206,6 +208,7 @@ async def get_dashboard(
     return DashboardResponse(
         id=str(dashboard.id),
         name=dashboard.name,
+        owners=dashboard.owners,
         shared_users=dashboard.shared_users,
         created_by=dashboard.created_by,
         is_default=dashboard.is_default,
@@ -247,6 +250,7 @@ async def update_dashboard(
     dashboard_response = DashboardResponse(
         id=str(updated_dashboard.id),
         name=updated_dashboard.name,
+        owners=updated_dashboard.owners,
         shared_users=updated_dashboard.shared_users,
         created_by=updated_dashboard.created_by,
         is_default=updated_dashboard.is_default,
@@ -340,6 +344,7 @@ async def share_dashboard(
     dashboard_response = DashboardResponse(
         id=str(updated_dashboard.id),
         name=updated_dashboard.name,
+        owners=updated_dashboard.owners,
         shared_users=updated_dashboard.shared_users,
         created_by=updated_dashboard.created_by,
         is_default=updated_dashboard.is_default,
@@ -397,6 +402,7 @@ async def unshare_dashboard(
     dashboard_response = DashboardResponse(
         id=str(updated_dashboard.id),
         name=updated_dashboard.name,
+        owners=updated_dashboard.owners,
         shared_users=updated_dashboard.shared_users,
         created_by=updated_dashboard.created_by,
         is_default=updated_dashboard.is_default,
@@ -442,6 +448,7 @@ async def create_default_dashboard(
     dashboard_response = DashboardResponse(
         id=str(dashboard.id),
         name=dashboard.name,
+        owners=dashboard.owners,
         shared_users=dashboard.shared_users,
         created_by=dashboard.created_by,
         is_default=dashboard.is_default,

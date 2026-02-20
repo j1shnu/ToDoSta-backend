@@ -102,10 +102,20 @@ async def create_indexes():
         ]
         await database.users.create_indexes(users_indexes)
         
+        # API Keys collection indexes
+        api_keys_indexes = [
+            IndexModel([("user_uid", ASCENDING)]),
+            IndexModel([("is_active", ASCENDING)]),
+            IndexModel([("prefix", ASCENDING)], unique=True),  # Fast lookup by key prefix
+            IndexModel([("expires_at", ASCENDING)]),  # For cleaning up expired keys
+        ]
+        await database.api_keys.create_indexes(api_keys_indexes)
+        
         # Dashboards collection indexes
         dashboards_indexes = [
             IndexModel([("owners", ASCENDING)]),
             IndexModel([("created_by", ASCENDING)]),
+            IndexModel([("shared_users", ASCENDING)]),  # For querying dashboards shared with a user
             IndexModel([("created_at", ASCENDING)]),
         ]
         await database.dashboards.create_indexes(dashboards_indexes)
@@ -115,6 +125,8 @@ async def create_indexes():
             IndexModel([("user_id", ASCENDING)]),
             IndexModel([("dashboard_id", ASCENDING)]),
             IndexModel([("user_id", ASCENDING), ("dashboard_id", ASCENDING)]),
+            IndexModel([("dashboard_id", ASCENDING), ("completed", ASCENDING)]),  # For filtering by dashboard and completion status
+            IndexModel([("dashboard_id", ASCENDING), ("user_id", ASCENDING), ("completed", ASCENDING)]),  # For complex queries
             IndexModel([("completed", ASCENDING)]),
             IndexModel([("priority", ASCENDING)]),
             IndexModel([("category", ASCENDING)]),

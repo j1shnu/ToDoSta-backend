@@ -92,6 +92,20 @@ class ApiKeyRepository(BaseRepository):
             logger.error(f"Error getting all active API keys: {e}")
             return []
     
+    async def get_api_key_by_prefix(self, prefix: str) -> Optional[APIKeyDocument]:
+        """Get an active API key by its prefix (for fast authentication lookup)"""
+        try:
+            key_data = await self.collection.find_one({
+                "prefix": prefix,
+                "is_active": True
+            })
+            if key_data:
+                return APIKeyDocument(**key_data)
+            return None
+        except Exception as e:
+            logger.error(f"Error getting API key by prefix {prefix}: {e}")
+            return None
+    
     async def update_api_key_last_used(self, api_key_id: str) -> bool:
         """Update the last_used_at timestamp for an API key"""
         try:
@@ -220,6 +234,7 @@ class DashboardRepository(BaseRepository):
         try:
             dashboard_doc = DashboardDocument(
                 name=dashboard_data.name,
+                owners=[created_by],  # Add creator to owners list
                 shared_users=[],  # Start with empty shared users list
                 created_by=created_by,
                 is_default=is_default,

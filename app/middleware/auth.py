@@ -67,32 +67,33 @@ async def get_current_user(
         from app.core.security import API_KEY_PREFIX
         if api_key.startswith(API_KEY_PREFIX):
             # This is a user-specific API key
-            # Get all active API keys and check for a match
-            all_api_keys = await api_key_repo.get_all_active_api_keys()
+            # Extract prefix (first 8 characters) for efficient database lookup
+            key_prefix = api_key[:8]
             
-            current_time = datetime.now(timezone.utc)
-            for api_key_doc in all_api_keys:
-                if verify_api_key(api_key, api_key_doc.key_hash):
-                    # Check if the API key has expired
-                    if api_key_doc.expires_at:
-                        # Ensure expires_at is timezone-aware
-                        exp_time = api_key_doc.expires_at
-                        if exp_time.tzinfo is None:
-                            exp_time = exp_time.replace(tzinfo=timezone.utc)
-                        if exp_time < current_time:
-                            raise HTTPException(
-                                status_code=status.HTTP_401_UNAUTHORIZED,
-                                detail="API key has expired",
-                            )
-                    # Update last used timestamp
-                    await api_key_repo.update_api_key_last_used(str(api_key_doc.id))
-                    user = await user_repo.get_user_by_uid(api_key_doc.user_uid)
-                    if user:
-                        # Store API key scope and auth method in request state
-                        request.state.api_scope = api_key_doc.scope
-                        request.state.auth_method = "api_key"
-                        logger.info(f"User API key auth: authenticated as {user.email} with scope {api_key_doc.scope}")
-                        return user
+            # Look up API key by prefix (uses indexed field for fast lookup)
+            api_key_doc = await api_key_repo.get_api_key_by_prefix(key_prefix)
+            
+            if api_key_doc and verify_api_key(api_key, api_key_doc.key_hash):
+                # Check if the API key has expired
+                if api_key_doc.expires_at:
+                    # Ensure expires_at is timezone-aware
+                    exp_time = api_key_doc.expires_at
+                    if exp_time.tzinfo is None:
+                        exp_time = exp_time.replace(tzinfo=timezone.utc)
+                    if exp_time < datetime.now(timezone.utc):
+                        raise HTTPException(
+                            status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="API key has expired",
+                        )
+                # Update last used timestamp
+                await api_key_repo.update_api_key_last_used(str(api_key_doc.id))
+                user = await user_repo.get_user_by_uid(api_key_doc.user_uid)
+                if user:
+                    # Store API key scope and auth method in request state
+                    request.state.api_scope = api_key_doc.scope
+                    request.state.auth_method = "api_key"
+                    logger.info(f"User API key auth: authenticated as {user.email} with scope {api_key_doc.scope}")
+                    return user
             
             # If we get here, the API key is invalid
             raise HTTPException(

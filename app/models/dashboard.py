@@ -12,6 +12,7 @@ class DashboardDocument(BaseModel):
     """MongoDB Dashboard document model"""
     id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
     name: str = Field(..., description="Dashboard name")
+    owners: List[str] = Field(default_factory=list, description="List of user UIDs who own this dashboard")
     shared_users: List[str] = Field(default_factory=list, description="List of email addresses who have access to this dashboard")
     created_by: str = Field(..., description="UID of user who created the dashboard")
     is_default: bool = Field(default=False, description="Whether this is a default dashboard that cannot be modified/deleted/shared")
@@ -25,6 +26,7 @@ class DashboardDocument(BaseModel):
         "json_schema_extra": {
             "example": {
                 "name": "Personal Tasks",
+                "owners": ["user_123456"],
                 "shared_users": ["user@example.com"],
                 "created_by": "user_123456",
                 "is_default": False,
@@ -65,6 +67,7 @@ class DashboardResponse(BaseModel):
     """Dashboard response model"""
     id: str
     name: str
+    owners: List[str]
     shared_users: List[str]
     created_by: str
     is_default: bool
@@ -77,6 +80,7 @@ class DashboardResponse(BaseModel):
             "example": {
                 "id": "507f1f77bcf86cd799439011",
                 "name": "My Work Dashboard",
+                "owners": ["user_abc123"],
                 "shared_users": ["colleague@example.com"],
                 "created_by": "user_abc123",
                 "is_default": False,

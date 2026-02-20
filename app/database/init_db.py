@@ -31,7 +31,7 @@ async def create_default_dashboard_for_user(user_uid: str, user_name: str) -> Op
         # Create default dashboard
         dashboard_doc = DashboardDocument(
             name=f"{user_name}'s Dashboard",
-            owners=[user_uid],
+            owners=[user_uid],  # Add user to owners list
             created_by=user_uid,
             created_at=datetime.utcnow(),
             updated_at=datetime.utcnow()

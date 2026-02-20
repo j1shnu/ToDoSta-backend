@@ -8,6 +8,8 @@ from app.models.user import UserResponse, UserUpdate, UserDocument
 from app.models.common import ErrorResponse
 from app.database.repositories import UserRepository
 from app.middleware.auth import get_current_active_user
+from app.utils.scope import require_scope
+from app.models.user import APIScope
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -46,7 +48,8 @@ async def get_user_profile(
 async def update_user_profile(
     user_update: UserUpdate,
     current_user: UserDocument = Depends(get_current_active_user),
-    user_repo: UserRepository = Depends(get_user_repository)
+    user_repo: UserRepository = Depends(get_user_repository),
+    _: None = Depends(require_scope(APIScope.WRITE))
 ) -> UserResponse:
     """
     Update current user profile information
@@ -86,7 +89,8 @@ async def update_user_profile(
                operation_id="deleteUserProfile")
 async def delete_user_profile(
     current_user: UserDocument = Depends(get_current_active_user),
-    user_repo: UserRepository = Depends(get_user_repository)
+    user_repo: UserRepository = Depends(get_user_repository),
+    _: None = Depends(require_scope(APIScope.DELETE))
 ) -> Dict[str, str]:
     """
     Delete current user profile and all associated data

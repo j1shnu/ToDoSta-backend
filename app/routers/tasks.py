@@ -3,16 +3,18 @@ Task management router for CRUD operations
 """
 from typing import List, Dict, Optional
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from bson import ObjectId
 from bson.errors import InvalidId
 
 from app.models.task import TaskResponse, TaskCreate, TaskUpdate, TaskDocument
-from app.models.user import UserDocument
+from app.models.user import UserDocument, APIScope
+from app.models.common import ErrorResponse
 from app.database.repositories import TaskRepository, DashboardRepository
 from app.database.connection import get_default_categories
 from app.middleware.auth import get_current_active_user
 from app.services.websocket_service import websocket_service
+from app.utils.scope import require_tasks_scope
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
@@ -97,7 +99,15 @@ async def verify_dashboard_access(
         )
 
 
-@router.get("/dashboards/{dashboard_id}/tasks", response_model=List[TaskResponse])
+@router.get("/dashboards/{dashboard_id}/tasks", response_model=List[TaskResponse],
+            responses={
+                400: {"model": ErrorResponse, "description": "Invalid dashboard ID or priority filter"},
+                401: {"model": ErrorResponse, "description": "Not authenticated"},
+                403: {"model": ErrorResponse, "description": "No access to dashboard"},
+                404: {"model": ErrorResponse, "description": "Dashboard not found"},
+            },
+            summary="List dashboard tasks",
+            operation_id="listDashboardTasks")
 async def get_dashboard_tasks(
     dashboard_id: str,
     completed: Optional[bool] = Query(None, description="Filter by completion status"),
@@ -200,13 +210,21 @@ async def get_dashboard_tasks(
     return task_responses
 
 
-@router.post("/dashboards/{dashboard_id}/tasks", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/dashboards/{dashboard_id}/tasks", response_model=TaskResponse, status_code=status.HTTP_201_CREATED,
+             responses={
+                 400: {"model": ErrorResponse, "description": "Invalid data or creation failed"},
+                 401: {"model": ErrorResponse, "description": "Not authenticated"},
+                 403: {"model": ErrorResponse, "description": "No access to dashboard"},
+             },
+             summary="Create task",
+             operation_id="createTask")
 async def create_task(
     dashboard_id: str,
     task_data: TaskCreate,
     current_user: UserDocument = Depends(get_current_active_user),
     task_repo: TaskRepository = Depends(get_task_repository),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_tasks_scope(APIScope.WRITE))
 ) -> TaskResponse:
     """
     Create a new task in the specified dashboard
@@ -244,10 +262,55 @@ async def create_task(
     # Broadcast task created event
     await websocket_service.broadcast_task_created(task_response, current_user.uid)
     
+
     return task_response
 
 
-@router.get("/{task_id}", response_model=TaskResponse)
+
+@router.get("/search", response_model=List[TaskResponse],
+            responses={401: {"model": ErrorResponse, "description": "Not authenticated"}},
+            summary="Search tasks",
+            operation_id="searchTasks")
+async def search_tasks(
+    q: str = Query(..., min_length=1, description="Search query"),
+    skip: int = Query(0, ge=0, description="Number of tasks to skip for pagination"),
+    limit: int = Query(50, ge=1, le=100, description="Maximum number of tasks to return"),
+    current_user: UserDocument = Depends(get_current_active_user),
+    task_repo: TaskRepository = Depends(get_task_repository)
+) -> List[TaskResponse]:
+    """
+    Search tasks by title and description
+    """
+    tasks = await task_repo.search_tasks(current_user.uid, q, skip, limit)
+    
+    return [
+        TaskResponse(
+            id=str(task.id),
+            title=task.title,
+            description=task.description,
+            priority=task.priority,
+            category=task.category,
+            due_date=task.due_date,
+            has_checklist=task.has_checklist,
+            checklist_items=task.checklist_items,
+            user_id=task.user_id,
+            dashboard_id=task.dashboard_id,
+            completed=task.completed,
+            created_at=task.created_at,
+            updated_at=task.updated_at
+        )
+        for task in tasks
+    ]
+
+@router.get("/{task_id}", response_model=TaskResponse,
+            responses={
+                400: {"model": ErrorResponse, "description": "Invalid task ID format"},
+                401: {"model": ErrorResponse, "description": "Not authenticated"},
+                403: {"model": ErrorResponse, "description": "No access to task"},
+                404: {"model": ErrorResponse, "description": "Task not found"},
+            },
+            summary="Get task",
+            operation_id="getTask")
 async def get_task(
     task_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
@@ -276,13 +339,22 @@ async def get_task(
     )
 
 
-@router.put("/{task_id}", response_model=TaskResponse)
+@router.put("/{task_id}", response_model=TaskResponse,
+            responses={
+                400: {"model": ErrorResponse, "description": "Invalid data or update failed"},
+                401: {"model": ErrorResponse, "description": "Not authenticated"},
+                403: {"model": ErrorResponse, "description": "No access to task"},
+                404: {"model": ErrorResponse, "description": "Task not found"},
+            },
+            summary="Update task",
+            operation_id="updateTask")
 async def update_task(
     task_id: str,
     task_update: TaskUpdate,
     current_user: UserDocument = Depends(get_current_active_user),
     task_repo: TaskRepository = Depends(get_task_repository),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_tasks_scope(APIScope.WRITE))
 ) -> TaskResponse:
     """
     Update a task (if user owns the task or has access to the dashboard)
@@ -323,12 +395,21 @@ async def update_task(
     return task_response
 
 
-@router.delete("/{task_id}", response_model=Dict[str, str])
+@router.delete("/{task_id}", response_model=Dict[str, str],
+               responses={
+                   400: {"model": ErrorResponse, "description": "Deletion failed"},
+                   401: {"model": ErrorResponse, "description": "Not authenticated"},
+                   403: {"model": ErrorResponse, "description": "No access to task"},
+                   404: {"model": ErrorResponse, "description": "Task not found"},
+               },
+               summary="Delete task",
+               operation_id="deleteTask")
 async def delete_task(
     task_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
     task_repo: TaskRepository = Depends(get_task_repository),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_tasks_scope(APIScope.DELETE))
 ) -> Dict[str, str]:
     """
     Delete a task (if user owns the task or has access to the dashboard)
@@ -351,12 +432,21 @@ async def delete_task(
     return {"message": "Task deleted successfully"}
 
 
-@router.patch("/{task_id}/complete", response_model=TaskResponse)
+@router.patch("/{task_id}/complete", response_model=TaskResponse,
+              responses={
+                  400: {"model": ErrorResponse, "description": "Toggle failed"},
+                  401: {"model": ErrorResponse, "description": "Not authenticated"},
+                  403: {"model": ErrorResponse, "description": "No access to task"},
+                  404: {"model": ErrorResponse, "description": "Task not found"},
+              },
+              summary="Toggle task completion",
+              operation_id="toggleTaskCompletion")
 async def toggle_task_completion(
     task_id: str,
     current_user: UserDocument = Depends(get_current_active_user),
     task_repo: TaskRepository = Depends(get_task_repository),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_tasks_scope(APIScope.WRITE))
 ) -> TaskResponse:
     """
     Toggle task completion status (if user owns the task or has access to the dashboard)
@@ -395,13 +485,22 @@ async def toggle_task_completion(
     return task_response
 
 
-@router.patch("/{task_id}/priority", response_model=TaskResponse)
+@router.patch("/{task_id}/priority", response_model=TaskResponse,
+              responses={
+                  400: {"model": ErrorResponse, "description": "Update failed"},
+                  401: {"model": ErrorResponse, "description": "Not authenticated"},
+                  403: {"model": ErrorResponse, "description": "No access to task"},
+                  404: {"model": ErrorResponse, "description": "Task not found"},
+              },
+              summary="Update task priority",
+              operation_id="updateTaskPriority")
 async def update_task_priority(
     task_id: str,
     priority: str = Query(..., pattern="^(Low|Medium|High)$", description="New priority level"),
     current_user: UserDocument = Depends(get_current_active_user),
     task_repo: TaskRepository = Depends(get_task_repository),
-    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
+    dashboard_repo: DashboardRepository = Depends(get_dashboard_repository),
+    _: None = Depends(require_tasks_scope(APIScope.WRITE))
 ) -> TaskResponse:
     """
     Update task priority (if user owns the task or has access to the dashboard)
@@ -437,37 +536,7 @@ async def update_task_priority(
     # Broadcast task updated event
     await websocket_service.broadcast_task_updated(task_response, current_user.uid)
     
+
+
     return task_response
 
-
-@router.get("/search", response_model=List[TaskResponse])
-async def search_tasks(
-    q: str = Query(..., min_length=1, description="Search query"),
-    skip: int = Query(0, ge=0, description="Number of tasks to skip for pagination"),
-    limit: int = Query(50, ge=1, le=100, description="Maximum number of tasks to return"),
-    current_user: UserDocument = Depends(get_current_active_user),
-    task_repo: TaskRepository = Depends(get_task_repository)
-) -> List[TaskResponse]:
-    """
-    Search tasks by title and description
-    """
-    tasks = await task_repo.search_tasks(current_user.uid, q, skip, limit)
-    
-    return [
-        TaskResponse(
-            id=str(task.id),
-            title=task.title,
-            description=task.description,
-            priority=task.priority,
-            category=task.category,
-            due_date=task.due_date,
-            has_checklist=task.has_checklist,
-            checklist_items=task.checklist_items,
-            user_id=task.user_id,
-            dashboard_id=task.dashboard_id,
-            completed=task.completed,
-            created_at=task.created_at,
-            updated_at=task.updated_at
-        )
-        for task in tasks
-    ]

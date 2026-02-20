@@ -10,7 +10,11 @@ from .user import (
     TokenResponse,
     RefreshTokenRequest,
     AuthResponse,
-    PyObjectId
+    PyObjectId,
+    APIKeyDocument,
+    APIKeyCreate,
+    APIKeyResponse,
+    APIKeyListResponse
 )
 from .dashboard import (
     DashboardDocument,
@@ -58,6 +62,10 @@ __all__ = [
     "RefreshTokenRequest",
     "AuthResponse",
     "PyObjectId",
+    "APIKeyDocument",
+    "APIKeyCreate",
+    "APIKeyResponse",
+    "APIKeyListResponse",
     # Dashboard models
     "DashboardDocument",
     "DashboardCreate",

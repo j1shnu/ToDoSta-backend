@@ -87,7 +87,20 @@ class CategoryResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    model_config = {"from_attributes": True}
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "example": {
+                "id": "507f1f77bcf86cd799439011",
+                "name": "Work",
+                "color": "#3B82F6",
+                "user_id": "user_abc123",
+                "dashboard_id": "dash_xyz789",
+                "created_at": "2024-01-01T00:00:00Z",
+                "updated_at": "2024-01-01T00:00:00Z"
+            }
+        }
+    }
 
 
 class CategoryUpdate(BaseModel):

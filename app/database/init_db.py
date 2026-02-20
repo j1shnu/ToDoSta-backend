@@ -31,7 +31,7 @@ async def create_default_dashboard_for_user(user_uid: str, user_name: str) -> Op
         # Create default dashboard
         dashboard_doc = DashboardDocument(
             name=f"{user_name}'s Dashboard",
-            owners=[user_uid],
+            owners=[user_uid],  # Add user to owners list
             created_by=user_uid,
             created_at=datetime.utcnow(),
             updated_at=datetime.utcnow()
@@ -108,6 +108,9 @@ async def cleanup_user_data(user_uid: str) -> bool:
         
         # Delete user's custom categories
         await database.categories.delete_many({"user_id": user_uid})
+        
+        # Delete user's API keys
+        await database.api_keys.delete_many({"user_uid": user_uid})
         
         # Handle dashboards
         for dashboard in user_dashboards:

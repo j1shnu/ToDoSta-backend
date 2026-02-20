@@ -3,7 +3,7 @@ Repository pattern for database operations
 """
 import logging
 from typing import List, Optional, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 
@@ -12,7 +12,8 @@ from app.models import (
     UserDocument, UserCreate, UserUpdate,
     DashboardDocument, DashboardCreate, DashboardUpdate,
     TaskDocument, TaskCreate, TaskUpdate,
-    CategoryDocument, CategoryCreate, CategoryUpdate
+    CategoryDocument, CategoryCreate, CategoryUpdate,
+    APIKeyDocument
 )
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,112 @@ class BaseRepository:
         return database[self.collection_name]
 
 
+class ApiKeyRepository(BaseRepository):
+    """Repository for API Key operations"""
+    
+    def __init__(self):
+        super().__init__("api_keys")
+    
+    async def create_api_key(self, api_key_data: APIKeyDocument) -> Optional[APIKeyDocument]:
+        """Create a new API key for a user"""
+        try:
+            result = await self.collection.insert_one(api_key_data.dict(by_alias=True))
+            api_key_data.id = result.inserted_id
+            return api_key_data
+        except Exception as e:
+            logger.error(f"Error creating API key: {e}")
+            return None
+    
+    async def get_api_keys_by_user(self, user_uid: str) -> List[APIKeyDocument]:
+        """Get all API keys for a user"""
+        try:
+            cursor = self.collection.find({
+                "user_uid": user_uid,
+                "is_active": True
+            }).sort("created_at", -1)
+            
+            api_keys = []
+            async for key_data in cursor:
+                api_keys.append(APIKeyDocument(**key_data))
+            return api_keys
+        except Exception as e:
+            logger.error(f"Error getting API keys for user {user_uid}: {e}")
+            return []
+    
+    async def get_api_key_by_id(self, api_key_id: str, user_uid: str) -> Optional[APIKeyDocument]:
+        """Get a specific API key by ID for a user"""
+        try:
+            key_data = await self.collection.find_one({
+                "_id": ObjectId(api_key_id),
+                "user_uid": user_uid
+            })
+            if key_data:
+                return APIKeyDocument(**key_data)
+            return None
+        except Exception as e:
+            logger.error(f"Error getting API key {api_key_id}: {e}")
+            return None
+    
+    async def get_all_active_api_keys(self) -> List[APIKeyDocument]:
+        """Get all active API keys (for authentication lookup)"""
+        try:
+            cursor = self.collection.find({"is_active": True})
+            api_keys = []
+            async for key_data in cursor:
+                api_keys.append(APIKeyDocument(**key_data))
+            return api_keys
+        except Exception as e:
+            logger.error(f"Error getting all active API keys: {e}")
+            return []
+    
+    async def get_api_key_by_prefix(self, prefix: str) -> Optional[APIKeyDocument]:
+        """Get an active API key by its prefix (for fast authentication lookup)"""
+        try:
+            key_data = await self.collection.find_one({
+                "prefix": prefix,
+                "is_active": True
+            })
+            if key_data:
+                return APIKeyDocument(**key_data)
+            return None
+        except Exception as e:
+            logger.error(f"Error getting API key by prefix {prefix}: {e}")
+            return None
+    
+    async def update_api_key_last_used(self, api_key_id: str) -> bool:
+        """Update the last_used_at timestamp for an API key"""
+        try:
+            result = await self.collection.update_one(
+                {"_id": ObjectId(api_key_id)},
+                {"$set": {"last_used_at": datetime.now(timezone.utc)}}
+            )
+            return result.modified_count > 0
+        except Exception as e:
+            logger.error(f"Error updating API key last_used: {e}")
+            return False
+    
+    async def deactivate_api_key(self, api_key_id: str, user_uid: str) -> bool:
+        """Deactivate (revoke) an API key"""
+        try:
+            result = await self.collection.update_one(
+                {"_id": ObjectId(api_key_id), "user_uid": user_uid},
+                {"$set": {"is_active": False}}
+            )
+            return result.modified_count > 0
+        except Exception as e:
+            logger.error(f"Error deactivating API key {api_key_id}: {e}")
+            return False
+    
+    async def delete_api_keys_by_user(self, user_uid: str) -> bool:
+        """Delete all API keys for a user (used when deleting user)"""
+        try:
+            result = await self.collection.delete_many({"user_uid": user_uid})
+            return result.deleted_count > 0
+        except Exception as e:
+            logger.error(f"Error deleting API keys for user {user_uid}: {e}")
+            return False
+
+
 class UserRepository(BaseRepository):
     """Repository for User operations"""
     
@@ -47,8 +154,8 @@ class UserRepository(BaseRepository):
                 email=user_data.email,
                 name=user_data.name,
                 hashed_password=hashed_password,
-                created_at=datetime.utcnow(),
-                updated_at=datetime.utcnow()
+                created_at=datetime.now(timezone.utc),
+                updated_at=datetime.now(timezone.utc)
             )
             
             result = await self.collection.insert_one(user_doc.dict(by_alias=True))
@@ -91,7 +198,7 @@ class UserRepository(BaseRepository):
             if not update_data:
                 return await self.get_user_by_uid(uid)
             
-            update_data["updated_at"] = datetime.utcnow()
+            update_data["updated_at"] = datetime.now(timezone.utc)
             
             result = await self.collection.update_one(
                 {"uid": uid},
@@ -127,11 +234,12 @@ class DashboardRepository(BaseRepository):
         try:
             dashboard_doc = DashboardDocument(
                 name=dashboard_data.name,
+                owners=[created_by],  # Add creator to owners list
                 shared_users=[],  # Start with empty shared users list
                 created_by=created_by,
                 is_default=is_default,
-                created_at=datetime.utcnow(),
-                updated_at=datetime.utcnow()
+                created_at=datetime.now(timezone.utc),
+                updated_at=datetime.now(timezone.utc)
             )
             
             result = await self.collection.insert_one(dashboard_doc.dict(by_alias=True))
@@ -179,7 +287,7 @@ class DashboardRepository(BaseRepository):
             if not update_data:
                 return await self.get_dashboard_by_id(dashboard_id)
             
-            update_data["updated_at"] = datetime.utcnow()
+            update_data["updated_at"] = datetime.now(timezone.utc)
             
             result = await self.collection.update_one(
                 {"_id": ObjectId(dashboard_id)},
@@ -229,14 +337,6 @@ class DashboardRepository(BaseRepository):
         except Exception as e:
             logger.error(f"Error checking dashboard creator for user {user_uid}: {e}")
             return False
-        try:
-            dashboard = await self.collection.find_one(
-                {"_id": ObjectId(dashboard_id), "owners": user_uid}
-            )
-            return dashboard is not None
-        except Exception as e:
-            logger.error(f"Error checking dashboard ownership: {e}")
-            return False
 
 
 class TaskRepository(BaseRepository):
@@ -259,8 +359,8 @@ class TaskRepository(BaseRepository):
                 user_id=user_id,
                 dashboard_id=dashboard_id,
                 completed=False,
-                created_at=datetime.utcnow(),
-                updated_at=datetime.utcnow()
+                created_at=datetime.now(timezone.utc),
+                updated_at=datetime.now(timezone.utc)
             )
             
             result = await self.collection.insert_one(task_doc.dict(by_alias=True))
@@ -361,7 +461,7 @@ class TaskRepository(BaseRepository):
             if not update_data:
                 return await self.get_task_by_id(task_id)
             
-            update_data["updated_at"] = datetime.utcnow()
+            update_data["updated_at"] = datetime.now(timezone.utc)
             
             result = await self.collection.update_one(
                 {"_id": ObjectId(task_id)},
@@ -416,8 +516,8 @@ class CategoryRepository(BaseRepository):
                 color=category_data.color,
                 user_id=user_id,
                 dashboard_id=dashboard_id,
-                created_at=datetime.utcnow(),
-                updated_at=datetime.utcnow()
+                created_at=datetime.now(timezone.utc),
+                updated_at=datetime.now(timezone.utc)
             )
             
             result = await self.collection.insert_one(category_doc.dict(by_alias=True))
@@ -465,7 +565,7 @@ class CategoryRepository(BaseRepository):
             if not update_data:
                 return category
             
-            update_data["updated_at"] = datetime.utcnow()
+            update_data["updated_at"] = datetime.now(timezone.utc)
             
             result = await self.collection.update_one(
                 {"_id": ObjectId(category_id)},

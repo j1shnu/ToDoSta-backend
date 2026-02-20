@@ -2,10 +2,32 @@
 User MongoDB document model
 """
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Optional, List
 from pydantic import BaseModel, Field, EmailStr, field_validator
 from bson import ObjectId
 import re
+from enum import Enum
+
+
+class APIScope(str, Enum):
+    """API key scope enumeration"""
+    READ = "read"
+    WRITE = "write"
+    DELETE = "delete"
+    TASKS_ONLY = "tasks_only"
+    DASHBOARDS_ONLY = "dashboards_only"
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "read": "Read-only access (GET requests)",
+                "write": "Read + Create + Update access",
+                "delete": "Full access including delete",
+                "tasks_only": "Only task-related operations",
+                "dashboards_only": "Only dashboard-related operations"
+            }
+        }
+    }
 
 
 class PyObjectId(ObjectId):
@@ -117,7 +139,18 @@ class UserResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    model_config = {"from_attributes": True}
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "example": {
+                "uid": "user_abc123",
+                "email": "john@example.com",
+                "name": "John Doe",
+                "created_at": "2024-01-01T00:00:00Z",
+                "updated_at": "2024-01-01T00:00:00Z"
+            }
+        }
+    }
 
 
 class UserUpdate(BaseModel):
@@ -164,10 +197,28 @@ class TokenResponse(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                "token_type": "bearer"
+            }
+        }
+    }
+
 
 class RefreshTokenRequest(BaseModel):
     """Refresh token request model"""
     refresh_token: str
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            }
+        }
+    }
 
 
 class AuthResponse(BaseModel):
@@ -176,3 +227,140 @@ class AuthResponse(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "user": {
+                    "uid": "user_abc123",
+                    "email": "john@example.com",
+                    "name": "John Doe",
+                    "created_at": "2024-01-01T00:00:00Z",
+                    "updated_at": "2024-01-01T00:00:00Z"
+                },
+                "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                "token_type": "bearer"
+            }
+        }
+    }
+
+
+class APIKeyDocument(BaseModel):
+    """MongoDB API Key document model"""
+    id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
+    key_hash: str = Field(..., description="Hashed API key for secure storage")
+    user_uid: str = Field(..., description="UID of the user who owns this API key")
+    name: str = Field(..., description="User-friendly name for the API key", max_length=100)
+    prefix: str = Field(..., description="First 8 characters of the API key for identification")
+    scope: List[APIScope] = Field(default=[APIScope.READ], description="API key scopes/permission levels")
+    last_used_at: Optional[datetime] = Field(default=None, description="Last time the API key was used")
+    expires_at: Optional[datetime] = Field(default=None, description="Optional expiration date for the API key")
+    is_active: bool = Field(default=True, description="Whether the API key is active")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    model_config = {
+        "populate_by_name": True,
+        "arbitrary_types_allowed": True,
+        "json_encoders": {ObjectId: str},
+        "json_schema_extra": {
+            "example": {
+                "key_hash": "$2b$12$...",
+                "user_uid": "user_123456",
+                "name": "My API Key",
+                "prefix": "tdsk_abc",
+                "scope": ["read", "write"],
+                "is_active": True,
+                "created_at": "2024-01-01T00:00:00Z"
+            }
+        }
+    }
+
+
+class APIKeyCreate(BaseModel):
+    """API key creation model"""
+    name: str = Field(
+        ...,
+        min_length=1,
+        max_length=100,
+        description="User-friendly name for the API key",
+        json_schema_extra={"example": "My API Key"}
+    )
+    scope: List[APIScope] = Field(
+        default=[APIScope.READ],
+        description="API key scopes/permission levels"
+    )
+    expires_in_days: Optional[int] = Field(
+        default=None,
+        ge=1,
+        le=365,
+        description="Number of days until the API key expires (optional, max 365 days)"
+    )
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "name": "My API Key",
+                "scope": ["read", "write"],
+                "expires_in_days": 90
+            }
+        }
+    }
+
+
+class APIKeyResponse(BaseModel):
+    """API key response model (includes the raw key only on creation)"""
+    id: str
+    name: str
+    prefix: str
+    scope: List[APIScope]
+    last_used_at: Optional[datetime]
+    expires_at: Optional[datetime]
+    is_active: bool
+    created_at: datetime
+    # The raw key is only included when first created
+    raw_key: Optional[str] = Field(default=None, description="The raw API key (only shown once on creation)")
+
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "example": {
+                "id": "507f1f77bcf86cd799439011",
+                "name": "My API Key",
+                "prefix": "tdsk_abc",
+                "scope": ["read", "write"],
+                "last_used_at": None,
+                "expires_at": "2024-04-01T00:00:00Z",
+                "is_active": True,
+                "created_at": "2024-01-01T00:00:00Z",
+                "raw_key": "tdsk_abc123xyz..."
+            }
+        }
+    }
+
+
+class APIKeyListResponse(BaseModel):
+    """API key list response model"""
+    api_keys: List[APIKeyResponse]
+    total: int
+
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "api_keys": [
+                    {
+                        "id": "507f1f77bcf86cd799439011",
+                        "name": "My API Key",
+                        "prefix": "tdsk_abc",
+                        "scope": ["read", "write"],
+                        "last_used_at": None,
+                        "expires_at": "2024-04-01T00:00:00Z",
+                        "is_active": True,
+                        "created_at": "2024-01-01T00:00:00Z",
+                        "raw_key": None
+                    }
+                ],
+                "total": 1
+            }
+        }
+    }

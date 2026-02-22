@@ -108,6 +108,8 @@ class UserCreate(BaseModel):
             raise ValueError('Password must contain at least one letter')
         if not re.search(r'\d', v):
             raise ValueError('Password must contain at least one number')
+        if not re.search(r'[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\;\'`~/]', v):
+            raise ValueError('Password must contain at least one special character')
         return v
 
     @field_validator('name')

@@ -74,6 +74,19 @@ class DashboardResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+    @classmethod
+    def from_document(cls, dashboard: "DashboardDocument") -> "DashboardResponse":
+        return cls(
+            id=str(dashboard.id),
+            name=dashboard.name,
+            owners=dashboard.owners,
+            shared_users=dashboard.shared_users,
+            created_by=dashboard.created_by,
+            is_default=dashboard.is_default,
+            created_at=dashboard.created_at,
+            updated_at=dashboard.updated_at,
+        )
+
     model_config = {
         "from_attributes": True,
         "json_schema_extra": {

@@ -129,19 +129,7 @@ async def get_user_dashboards(
     """
     dashboards = await dashboard_repo.get_user_dashboards(current_user.uid, current_user.email)
     
-    return [
-        DashboardResponse(
-            id=str(dashboard.id),
-            name=dashboard.name,
-            owners=dashboard.owners,
-            shared_users=dashboard.shared_users,
-            created_by=dashboard.created_by,
-            is_default=dashboard.is_default,
-            created_at=dashboard.created_at,
-            updated_at=dashboard.updated_at
-        )
-        for dashboard in dashboards
-    ]
+    return [DashboardResponse.from_document(dashboard) for dashboard in dashboards]
 
 
 @router.post("/", response_model=DashboardResponse, status_code=status.HTTP_201_CREATED,
@@ -168,20 +156,11 @@ async def create_dashboard(
             detail="Failed to create dashboard"
         )
     
-    dashboard_response = DashboardResponse(
-        id=str(dashboard.id),
-        name=dashboard.name,
-        owners=dashboard.owners,
-        shared_users=dashboard.shared_users,
-        created_by=dashboard.created_by,
-        is_default=dashboard.is_default,
-        created_at=dashboard.created_at,
-        updated_at=dashboard.updated_at
-    )
-    
+    dashboard_response = DashboardResponse.from_document(dashboard)
+
     # Broadcast dashboard created event
     await websocket_service.broadcast_dashboard_created(dashboard_response, current_user.uid)
-    
+
     return dashboard_response
 
 
@@ -205,16 +184,7 @@ async def get_dashboard(
         dashboard_id, current_user, dashboard_repo
     )
     
-    return DashboardResponse(
-        id=str(dashboard.id),
-        name=dashboard.name,
-        owners=dashboard.owners,
-        shared_users=dashboard.shared_users,
-        created_by=dashboard.created_by,
-        is_default=dashboard.is_default,
-        created_at=dashboard.created_at,
-        updated_at=dashboard.updated_at
-    )
+    return DashboardResponse.from_document(dashboard)
 
 
 @router.put("/{dashboard_id}", response_model=DashboardResponse,
@@ -247,20 +217,11 @@ async def update_dashboard(
             detail="Failed to update dashboard"
         )
     
-    dashboard_response = DashboardResponse(
-        id=str(updated_dashboard.id),
-        name=updated_dashboard.name,
-        owners=updated_dashboard.owners,
-        shared_users=updated_dashboard.shared_users,
-        created_by=updated_dashboard.created_by,
-        is_default=updated_dashboard.is_default,
-        created_at=updated_dashboard.created_at,
-        updated_at=updated_dashboard.updated_at
-    )
-    
+    dashboard_response = DashboardResponse.from_document(updated_dashboard)
+
     # Broadcast dashboard updated event
     await websocket_service.broadcast_dashboard_updated(dashboard_response, current_user.uid)
-    
+
     return dashboard_response
 
 
@@ -341,20 +302,11 @@ async def share_dashboard(
             detail="Failed to share dashboard"
         )
     
-    dashboard_response = DashboardResponse(
-        id=str(updated_dashboard.id),
-        name=updated_dashboard.name,
-        owners=updated_dashboard.owners,
-        shared_users=updated_dashboard.shared_users,
-        created_by=updated_dashboard.created_by,
-        is_default=updated_dashboard.is_default,
-        created_at=updated_dashboard.created_at,
-        updated_at=updated_dashboard.updated_at
-    )
-    
+    dashboard_response = DashboardResponse.from_document(updated_dashboard)
+
     # Broadcast dashboard updated event (sharing)
     await websocket_service.broadcast_dashboard_updated(dashboard_response, current_user.uid)
-    
+
     return dashboard_response
 
 
@@ -399,20 +351,11 @@ async def unshare_dashboard(
             detail="Failed to unshare dashboard"
         )
     
-    dashboard_response = DashboardResponse(
-        id=str(updated_dashboard.id),
-        name=updated_dashboard.name,
-        owners=updated_dashboard.owners,
-        shared_users=updated_dashboard.shared_users,
-        created_by=updated_dashboard.created_by,
-        is_default=updated_dashboard.is_default,
-        created_at=updated_dashboard.created_at,
-        updated_at=updated_dashboard.updated_at
-    )
-    
+    dashboard_response = DashboardResponse.from_document(updated_dashboard)
+
     # Broadcast dashboard updated event (unsharing)
     await websocket_service.broadcast_dashboard_updated(dashboard_response, current_user.uid)
-    
+
     return dashboard_response
 
 
@@ -445,18 +388,9 @@ async def create_default_dashboard(
             detail="Failed to create default dashboard"
         )
     
-    dashboard_response = DashboardResponse(
-        id=str(dashboard.id),
-        name=dashboard.name,
-        owners=dashboard.owners,
-        shared_users=dashboard.shared_users,
-        created_by=dashboard.created_by,
-        is_default=dashboard.is_default,
-        created_at=dashboard.created_at,
-        updated_at=dashboard.updated_at
-    )
-    
+    dashboard_response = DashboardResponse.from_document(dashboard)
+
     # Broadcast dashboard created event
     await websocket_service.broadcast_dashboard_created(dashboard_response, current_user.uid)
-    
+
     return dashboard_response

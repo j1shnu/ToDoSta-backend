@@ -1,6 +1,7 @@
 """
 WebSocket connection manager for handling multiple client connections
 """
+import asyncio
 import json
 import logging
 from typing import Dict, List, Set, Optional
@@ -122,35 +123,38 @@ class ConnectionManager:
     
     async def broadcast_to_dashboard(self, event: WebSocketEvent, dashboard_id: str, exclude_user_id: Optional[str] = None):
         """
-        Broadcast a message to all users who have access to a specific dashboard
-        
+        Broadcast a message to all users who have access to a specific dashboard.
+        Sends to all connections in parallel using asyncio.gather.
+
         Args:
             event: WebSocket event to send
             dashboard_id: Dashboard ID to broadcast to
             exclude_user_id: Optional user ID to exclude from broadcast
         """
         message = event.model_dump_json()
-        disconnected_connections = []
-        
+        send_tasks: list[tuple[str, asyncio.Task]] = []
+
         for user_id, dashboard_ids in self.user_dashboards.items():
-            # Skip excluded user
             if exclude_user_id and user_id == exclude_user_id:
                 continue
-            
-            # Check if user has access to this dashboard
             if dashboard_id not in dashboard_ids:
                 continue
-            
-            # Send to all connections of this user
             if user_id in self.active_connections:
                 for connection_id, websocket in self.active_connections[user_id].items():
-                    try:
-                        await websocket.send_text(message)
-                    except Exception as e:
-                        logger.error(f"Error broadcasting to connection {connection_id}: {e}")
-                        disconnected_connections.append(connection_id)
-        
-        # Clean up disconnected connections
+                    send_tasks.append((connection_id, websocket.send_text(message)))
+
+        if not send_tasks:
+            return
+
+        connection_ids, coros = zip(*send_tasks)
+        results = await asyncio.gather(*coros, return_exceptions=True)
+
+        disconnected_connections = []
+        for connection_id, result in zip(connection_ids, results):
+            if isinstance(result, Exception):
+                logger.error(f"Error broadcasting to connection {connection_id}: {result}")
+                disconnected_connections.append(connection_id)
+
         for connection_id in disconnected_connections:
             self.disconnect(connection_id)
     

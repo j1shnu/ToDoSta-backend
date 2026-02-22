@@ -2,10 +2,12 @@
 WebSocket router for real-time updates
 """
 import logging
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, WebSocketException
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, WebSocketException
 from app.websocket.connection_manager import connection_manager
 from app.websocket.auth import authorize_websocket_connection
 from app.models.websocket import ConnectionEvent
+from app.models.user import UserDocument
+from app.middleware.auth import get_current_active_user
 
 logger = logging.getLogger(__name__)
 
@@ -59,8 +61,7 @@ async def websocket_endpoint(websocket: WebSocket):
                 )
                 try:
                     await websocket.send_text(error_event.model_dump_json())
-                except:
-                    # If we can't send the error, connection is probably broken
+                except Exception:
                     break
     
     except WebSocketException as e:
@@ -70,21 +71,19 @@ async def websocket_endpoint(websocket: WebSocket):
             auth_error_event = ConnectionEvent.create_authentication_error(e.reason)
             await websocket.send_text(auth_error_event.model_dump_json())
             await websocket.close(code=e.code, reason=e.reason)
-        except:
-            # Connection might already be closed
+        except Exception:
             pass
     
     except Exception as e:
         logger.error(f"Unexpected error in WebSocket connection: {e}")
         try:
             error_event = ConnectionEvent.create_connection_error(
-                "Internal server error", 
+                "Internal server error",
                 user.uid if user else None
             )
             await websocket.send_text(error_event.model_dump_json())
             await websocket.close(code=1011, reason="Internal server error")
-        except:
-            # Connection might already be closed
+        except Exception:
             pass
     
     finally:
@@ -95,9 +94,12 @@ async def websocket_endpoint(websocket: WebSocket):
 
 
 @router.get("/ws/stats")
-async def websocket_stats():
+async def websocket_stats(
+    current_user: UserDocument = Depends(get_current_active_user),
+):
     """
-    Get WebSocket connection statistics (for debugging/monitoring)
+    Get WebSocket connection statistics (for debugging/monitoring).
+    Requires authentication.
     """
     return {
         "total_connections": connection_manager.get_connection_count(),

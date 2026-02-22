@@ -3,6 +3,7 @@ Authentication middleware for FastAPI
 Supports both JWT Bearer tokens and API Key authentication.
 """
 import logging
+import time
 from typing import Optional
 from datetime import datetime, timezone
 from fastapi import HTTPException, status, Depends, Request
@@ -16,19 +17,42 @@ logger = logging.getLogger(__name__)
 # HTTP Bearer token scheme (auto_error=False so we can fall back to API key)
 security = HTTPBearer(auto_error=False)
 
-# In-memory token blacklist (for logout invalidation)
+# In-memory token blacklist with expiry timestamps (for logout invalidation)
 # In production, consider using Redis for multi-process support
-_token_blacklist: set = set()
+_token_blacklist: dict[str, float] = {}  # token -> expiry_unix_timestamp
+_blacklist_last_cleanup: float = time.time()
+_BLACKLIST_CLEANUP_INTERVAL: float = 300  # Clean up every 5 minutes
 
 
-def blacklist_token(token: str) -> None:
-    """Add a token to the blacklist."""
-    _token_blacklist.add(token)
+def _cleanup_expired_tokens() -> None:
+    """Remove expired tokens from the blacklist to prevent unbounded growth."""
+    global _blacklist_last_cleanup
+    now = time.time()
+    if now - _blacklist_last_cleanup < _BLACKLIST_CLEANUP_INTERVAL:
+        return
+    expired = [token for token, exp in _token_blacklist.items() if exp <= now]
+    for token in expired:
+        del _token_blacklist[token]
+    _blacklist_last_cleanup = now
+
+
+def blacklist_token(token: str, expires_at: Optional[float] = None) -> None:
+    """Add a token to the blacklist. If no expiry given, defaults to 24 hours."""
+    if expires_at is None:
+        expires_at = time.time() + 86400  # 24 hours fallback
+    _token_blacklist[token] = expires_at
+    _cleanup_expired_tokens()
 
 
 def is_token_blacklisted(token: str) -> bool:
-    """Check if a token has been blacklisted."""
-    return token in _token_blacklist
+    """Check if a token has been blacklisted (and not yet expired)."""
+    _cleanup_expired_tokens()
+    if token not in _token_blacklist:
+        return False
+    if _token_blacklist[token] <= time.time():
+        del _token_blacklist[token]
+        return False
+    return True
 
 
 def get_user_repository() -> UserRepository:

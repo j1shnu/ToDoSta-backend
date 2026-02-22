@@ -195,6 +195,24 @@ class TaskResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+    @classmethod
+    def from_document(cls, task: "TaskDocument") -> "TaskResponse":
+        return cls(
+            id=str(task.id),
+            title=task.title,
+            description=task.description,
+            priority=task.priority,
+            category=task.category,
+            due_date=task.due_date,
+            has_checklist=task.has_checklist,
+            checklist_items=task.checklist_items,
+            user_id=task.user_id,
+            dashboard_id=task.dashboard_id,
+            completed=task.completed,
+            created_at=task.created_at,
+            updated_at=task.updated_at,
+        )
+
     model_config = {
         "from_attributes": True,
         "json_schema_extra": {

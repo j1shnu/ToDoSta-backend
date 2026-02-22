@@ -116,7 +116,7 @@ async def get_dashboard_tasks(
     sort_by: str = Query("created_at", description="Sort field (created_at, due_date, priority, title)"),
     sort_order: str = Query("desc", description="Sort order (asc, desc)"),
     skip: int = Query(0, ge=0, description="Number of tasks to skip for pagination"),
-    limit: int = Query(100, ge=1, le=1000, description="Maximum number of tasks to return"),
+    limit: int = Query(20, ge=1, le=200, description="Maximum number of tasks to return"),
     current_user: UserDocument = Depends(get_current_active_user),
     task_repo: TaskRepository = Depends(get_task_repository),
     dashboard_repo: DashboardRepository = Depends(get_dashboard_repository)
@@ -180,24 +180,7 @@ async def get_dashboard_tasks(
         )
     
     # Convert to response models
-    task_responses = [
-        TaskResponse(
-            id=str(task.id),
-            title=task.title,
-            description=task.description,
-            priority=task.priority,
-            category=task.category,
-            due_date=task.due_date,
-            has_checklist=task.has_checklist,
-            checklist_items=task.checklist_items,
-            user_id=task.user_id,
-            dashboard_id=task.dashboard_id,
-            completed=task.completed,
-            created_at=task.created_at,
-            updated_at=task.updated_at
-        )
-        for task in tasks
-    ]
+    task_responses = [TaskResponse.from_document(task) for task in tasks]
     
     # Apply custom sorting for priority (since MongoDB doesn't handle priority ordering)
     if sort_by == "priority":
@@ -243,22 +226,8 @@ async def create_task(
             detail="Failed to create task"
         )
     
-    task_response = TaskResponse(
-        id=str(task.id),
-        title=task.title,
-        description=task.description,
-        priority=task.priority,
-        category=task.category,
-        due_date=task.due_date,
-        has_checklist=task.has_checklist,
-        checklist_items=task.checklist_items,
-        user_id=task.user_id,
-        dashboard_id=task.dashboard_id,
-        completed=task.completed,
-        created_at=task.created_at,
-        updated_at=task.updated_at
-    )
-    
+    task_response = TaskResponse.from_document(task)
+
     # Broadcast task created event
     await websocket_service.broadcast_task_created(task_response, current_user.uid)
     
@@ -283,24 +252,7 @@ async def search_tasks(
     """
     tasks = await task_repo.search_tasks(current_user.uid, q, skip, limit)
     
-    return [
-        TaskResponse(
-            id=str(task.id),
-            title=task.title,
-            description=task.description,
-            priority=task.priority,
-            category=task.category,
-            due_date=task.due_date,
-            has_checklist=task.has_checklist,
-            checklist_items=task.checklist_items,
-            user_id=task.user_id,
-            dashboard_id=task.dashboard_id,
-            completed=task.completed,
-            created_at=task.created_at,
-            updated_at=task.updated_at
-        )
-        for task in tasks
-    ]
+    return [TaskResponse.from_document(task) for task in tasks]
 
 @router.get("/{task_id}", response_model=TaskResponse,
             responses={
@@ -322,21 +274,7 @@ async def get_task(
     """
     task = await get_task_with_authorization_check(task_id, current_user, task_repo, dashboard_repo)
     
-    return TaskResponse(
-        id=str(task.id),
-        title=task.title,
-        description=task.description,
-        priority=task.priority,
-        category=task.category,
-        due_date=task.due_date,
-        has_checklist=task.has_checklist,
-        checklist_items=task.checklist_items,
-        user_id=task.user_id,
-        dashboard_id=task.dashboard_id,
-        completed=task.completed,
-        created_at=task.created_at,
-        updated_at=task.updated_at
-    )
+    return TaskResponse.from_document(task)
 
 
 @router.put("/{task_id}", response_model=TaskResponse,
@@ -373,25 +311,11 @@ async def update_task(
             detail="Failed to update task"
         )
     
-    task_response = TaskResponse(
-        id=str(updated_task.id),
-        title=updated_task.title,
-        description=updated_task.description,
-        priority=updated_task.priority,
-        category=updated_task.category,
-        due_date=updated_task.due_date,
-        has_checklist=updated_task.has_checklist,
-        checklist_items=updated_task.checklist_items,
-        user_id=updated_task.user_id,
-        dashboard_id=updated_task.dashboard_id,
-        completed=updated_task.completed,
-        created_at=updated_task.created_at,
-        updated_at=updated_task.updated_at
-    )
-    
+    task_response = TaskResponse.from_document(updated_task)
+
     # Broadcast task updated event
     await websocket_service.broadcast_task_updated(task_response, current_user.uid)
-    
+
     return task_response
 
 
@@ -463,25 +387,11 @@ async def toggle_task_completion(
             detail="Failed to update task completion status"
         )
     
-    task_response = TaskResponse(
-        id=str(updated_task.id),
-        title=updated_task.title,
-        description=updated_task.description,
-        priority=updated_task.priority,
-        category=updated_task.category,
-        due_date=updated_task.due_date,
-        has_checklist=updated_task.has_checklist,
-        checklist_items=updated_task.checklist_items,
-        user_id=updated_task.user_id,
-        dashboard_id=updated_task.dashboard_id,
-        completed=updated_task.completed,
-        created_at=updated_task.created_at,
-        updated_at=updated_task.updated_at
-    )
-    
+    task_response = TaskResponse.from_document(updated_task)
+
     # Broadcast task updated event
     await websocket_service.broadcast_task_updated(task_response, current_user.uid)
-    
+
     return task_response
 
 
@@ -517,26 +427,10 @@ async def update_task_priority(
             detail="Failed to update task priority"
         )
     
-    task_response = TaskResponse(
-        id=str(updated_task.id),
-        title=updated_task.title,
-        description=updated_task.description,
-        priority=updated_task.priority,
-        category=updated_task.category,
-        due_date=updated_task.due_date,
-        has_checklist=updated_task.has_checklist,
-        checklist_items=updated_task.checklist_items,
-        user_id=updated_task.user_id,
-        dashboard_id=updated_task.dashboard_id,
-        completed=updated_task.completed,
-        created_at=updated_task.created_at,
-        updated_at=updated_task.updated_at
-    )
-    
+    task_response = TaskResponse.from_document(updated_task)
+
     # Broadcast task updated event
     await websocket_service.broadcast_task_updated(task_response, current_user.uid)
-    
-
 
     return task_response
 

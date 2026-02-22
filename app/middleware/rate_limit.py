@@ -32,11 +32,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self._cleanup_interval = 300  # Clean up stale entries every 5 minutes
 
     def _get_client_ip(self, request: Request) -> str:
-        """Extract client IP from request, respecting X-Forwarded-For header."""
+        """Extract client IP from request. Only trusts X-Forwarded-For from trusted proxies."""
+        direct_ip = request.client.host if request.client else "unknown"
         forwarded_for = request.headers.get("x-forwarded-for")
-        if forwarded_for:
+        if forwarded_for and direct_ip in settings.trusted_proxy_set:
             return forwarded_for.split(",")[0].strip()
-        return request.client.host if request.client else "unknown"
+        return direct_ip
 
     def _cleanup_stale_entries(self, now: float):
         """Remove entries older than the window to prevent memory leaks."""
